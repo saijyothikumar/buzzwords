@@ -1,0 +1,20 @@
+entries:
+  - id: SEC-01
+    name: parameterized-sql-queries
+    slug: parameterized-sql-queries
+    domain: security
+    kind: rule
+    priority: always
+    applicability: mandatory
+    summary: "Bind SQL parameters; never concatenate user input into queries."
+    tags: [sql, injection, database, security]
+    aliases: [prepared statements]
+  - id: SEC-02
+    name: fail-closed-auth-checks
+    slug: fail-closed-auth-checks
+    domain: security
+    kind: rule
+    priority: always
+    applicability: mandatory
+    summary: "Deny requests by default whenever auth verification errors or times out."
+    tags: [auth, security]

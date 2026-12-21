@@ -1,0 +1,21 @@
+name: fixture-routing-probes
+cases:
+  - name: button press motion matches motion domain
+    type: positive
+    prompt: "Add snappy button press animation"
+    expectInclude: [BT-01, BT-02]
+    expectDomains: [motion]
+    expectDormant: false
+  - name: negative trigger keeps motion dormant on SQL migration
+    type: gate-rejection
+    prompt: "Write a sql migration to update database schema"
+    expectInclude: [SEC-01]
+    expectExclude: [BT-01, BT-02]
+  - name: unrelated request stays dormant
+    type: dormancy
+    prompt: "Recommend a pasta recipe for dinner"
+    expectDormant: true
+  - name: parked node never appears in selection
+    type: gate-rejection
+    prompt: "experimental quantum cache"
+    expectExclude: [experimental-quantum-cache]

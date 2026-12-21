@@ -1,0 +1,15 @@
+# Dependencies & build output
+framework/node_modules/
+framework/dist/
+
+# Generated compiled graph index & local runtime state
+index/
+framework/.state/
+
+# Local env / secrets / OS junk
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.log

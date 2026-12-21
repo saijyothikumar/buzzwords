@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "buzzwords",
+  "version": "0.1.0",
+  "description": "Selects compact, budgeted 1-line engineering buzzword micro-checklists from a compiled graph index, reports covered vs. missing domains, and stages reusable session learnings for human-approved review.",
+  "skills": "./skills",
+  "hooks": "./hooks.json",
+  "extensions": {
+    "buzzwords": {
+      "configFile": "./buzzwords.config.yaml",
+      "graphSchemaVersion": "1.0.0",
+      "pluginProtocolVersion": "1.1.0"
+    }
+  }
+}

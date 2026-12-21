@@ -1,0 +1,59 @@
+# Engineering Knowledge System — Frontmatter Templates (Foundation Spec v1.1)
+# Source: FOUNDATION.md §3.2 and §15
+# Multi-document YAML: each document is one reusable frontmatter template.
+
+---
+# Template 1: Minimum required frontmatter (type: entry)
+name: concentric-radius
+slug: concentric-radius
+type: entry
+kind: principle
+priority: always
+
+---
+# Template 2: Recommended frontmatter with optional disambiguation fields (§10)
+name: concentric-radius
+slug: concentric-radius
+type: entry
+kind: principle
+priority: always
+domain: interface
+applicability: mandatory
+status: active
+facets:
+  surface: [card, modal]
+  quality: [craft]
+aliases: [nested radius]
+related: [optical-centering, alpha-borders]
+# Optional identity, provenance, conflict & disambiguation fields (§10, §17, §19):
+# id: FV-01
+# scope: "UI borders; not image masks"
+# distinct_from: [other-slug]
+# same_as: [merged-slug]                    # requires evidence & note
+# conflicts: [conflicting-slug]             # resolve with kind: decision
+# effect: "uniform nested corner gap"
+# deprecated: false
+# supersedes: old-slug
+# source:                                   # required for imported entries (§17)
+#   url: https://github.com/example/skill-name
+#   license: MIT
+#   author: original-author
+#   fetched: 2025-01-15
+#   commit: a1b2c3d4                        # optional if non-VCS web source
+
+---
+# Template 3: Family node with per-family minimums (§6.4, §15)
+name: interactive-controls
+slug: interactive-controls
+type: family
+priority: always
+minimums: [focus-visible, reduced-motion]
+
+---
+# Template 4: Minimal entry node (§15)
+name: focus-visible
+slug: focus-visible
+type: entry
+kind: principle
+priority: always
+related: [keyboard-path]

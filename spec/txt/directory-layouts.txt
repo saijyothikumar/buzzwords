@@ -1,0 +1,41 @@
+ENGINEERING KNOWLEDGE SYSTEM — DIRECTORY LAYOUTS (Foundation Spec v1.1)
+Source: FOUNDATION.md §2.2 and §15
+
+1. Minimal layout (§15)
+-----------------------
+/
+├── FOUNDATION.md              # single-file spec & starting content
+└── ROUTER.md                  # add only when a second domain starts
+
+2. Full optional split shape (§2.2)
+-----------------------------------
+/
+├── ROUTER.md
+├── FOUNDATION.md
+├── <domain-a>/
+│   ├── SKILL.md
+│   ├── index.md
+│   ├── content/
+│   │   ├── family-one.md
+│   │   └── family-two.md
+│   ├── constraints/
+│   │   ├── priority.md
+│   │   └── shared-minimums.md
+│   ├── guides/
+│   │   ├── routing.md
+│   │   ├── selection-checklist.md
+│   │   └── audit-checklist.md
+│   └── parking/                 # optional: status: parked outliers (§18.2)
+├── <domain-b>/
+└── meta/
+    ├── schema.md
+    └── contributing.md
+
+3. Minimal split domain (§15)
+-----------------------------
+<domain>/
+├── SKILL.md
+├── index.md
+├── content/family.md
+├── constraints/priority.md
+└── guides/{routing,selection-checklist,audit-checklist}.md

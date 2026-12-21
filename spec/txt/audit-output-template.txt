@@ -1,0 +1,33 @@
+ENGINEERING KNOWLEDGE SYSTEM — AUDIT TEMPLATE & GLOSSARY (Foundation Spec v1.1)
+Source: FOUNDATION.md §6.2 and §16
+
+AUDIT OUTPUT HEADER (§6.2)
+--------------------------
+Severity | ID | Present? | Gate passed? | Fallback present? | Finding
+
+Severity values: blocker | major | minor
+Rules:
+- Map each observed item to its canonical ID.
+- Check global gates, per-family minimums, and required fallbacks.
+- Apply minimums only when the item is present or explicitly requested.
+- Do not invent findings for untouched work or add unrequested extras.
+- Do not rewrite code unless asked.
+
+GLOSSARY (§16)
+--------------
+Node           — one Markdown file with frontmatter.
+Type           — structural role in the repository.
+Kind           — reasoning role of an entry.
+Family         — a cohesive file of entries, loaded as one unit.
+Facet          — one independent classification dimension, declared per domain.
+Gate           — a condition that must be true before an item applies.
+Minimum        — an item that must accompany a family when it is used.
+Fallback class — what to do when the full behaviour is unavailable.
+Severity       — issue urgency in checklists and audits (blocker, major, minor).
+Relation       — typed edge label between two nodes (depends-on, supersedes, etc.).
+Dormant        — no trigger matched; the domain is not loaded.
+Parked         — captured entry with status: parked outside all families until promoted, merged, or retired (§18).
+Provenance     — origin metadata (url, license, author, fetched, optional commit) required on imported nodes (§17).
+Conflict queue — unresolved entries sharing conflicts: links awaiting a kind: decision resolution node (§19).
+Probe case     — a manual routing test stored in a guide.
+Effect         — observable result of a pattern; groups same-output nodes without collapsing identities.

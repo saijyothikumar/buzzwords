@@ -1,0 +1,9 @@
+id: motion
+title: Motion Patterns
+description: UI motion and micro-interaction buzzwords (synthetic fixture)
+triggers: [motion, animation, button, hover, spring, transition]
+negative_triggers: [sql migration, database schema, cli script]
+facets:
+  surface: [button, card, modal]
+  trigger: [hover, press, scroll]
+fallback_scale: [F0, F1, F2, F3, F4, F5]

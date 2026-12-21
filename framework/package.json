@@ -1,0 +1,32 @@
+{
+  "name": "buzzwords-engine",
+  "version": "0.1.0",
+  "description": "Portable Agent Plugins 1.1 hook engine, heterogeneous parser pipeline, compiled graph index, and budgeted micro-checklist selector for AI coding agents.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "buzzwords": "./dist/cli.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "buzzwords": "node ./dist/cli.js",
+    "doctor": "node ./dist/cli.js doctor",
+    "compile-index": "node ./dist/cli.js build"
+  },
+  "dependencies": {
+    "yaml": "^2.7.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,81 @@
+# Buzzwords Engine — Centralized Settings (`configVersion: 1`)
+# Single source of truth for framework behavior.
+# All relative paths resolve from this file's directory (`framework/`).
+# Full reference table: framework/README.md#settings-reference
+
+configVersion: 1
+
+paths:
+  # Future multi-domain content root (left untouched until you populate it).
+  # Compiler gracefully builds an empty graph if this folder does not exist.
+  sourcesDir: "../sources"
+  # Generated compiled graph index (`graph.json` + `meta.json`). Never hand-edit.
+  indexDir: "../index"
+  # Local runtime state: telemetry JSONL, active session checklist, staged `parking/`.
+  stateDir: ".state"
+
+harness:
+  # Output wire format for hook JSON responses.
+  # Options: auto | agent-plugins-1.1 | claude-code | cursor | antigravity | generic
+  adapter: "auto"
+
+hooks:
+  # advisory: fail open (never interrupt agent flow)
+  # strict:   surface non-zero exits on invalid/blocking hook states
+  mode: "advisory"
+  timeoutMs: 5000
+  enabledEvents:
+    - SessionStart
+    - UserPromptSubmit
+    - PreToolUse
+    - PostToolUse
+    - Stop
+
+selection:
+  # Hard caps so injected micro-checklists never re-bloat into verbose prompts.
+  maxChecklistItems: 10
+  maxInjectedTokens: 450
+  minScore: 1
+  includeDomains: []      # empty = allow all discovered domains
+  excludeDomains: []      # e.g. ["motion"] on CLI/backend projects
+  includeExperimental: false
+
+parsers:
+  # Optional explicit glob -> parser overrides evaluated before auto-detection.
+  # Allowed parsers: family-table | frontmatter-node | structured-data | generic-markdown
+  # Example:
+  #   - glob: "motion/patterns/*.md"
+  #     parser: "family-table"
+  overrides: []
+
+review:
+  # End-of-session harvesting & reviewer-agent workflow gates.
+  autoTriggerHarvester: false
+  autoTriggerReviewerAgent: false
+  # mandatory: human must approve before promoting from parking/ -> sources/
+  # optional:  review recommended; promotion allowed after checks
+  # off:       no human approval prompt
+  approvalMode: "mandatory"
+  generalizabilityCheck: true
+  maxCandidatesPerSession: 5
+
+telemetry:
+  # Best-effort local JSONL hit/miss log for quarterly pruning (never fails hooks).
+  enabled: true
+  logMisses: true
+
+decision:
+  # Optional System 1 semantic tier (Google Decisions API — `gemini-decision-2`).
+  # Disabled by default: pure Tier 0 deterministic matching, zero external calls.
+  # Privacy note: when enabled, prompts or leak-checked candidate text are sent to Google's API.
+  # Always fails open to Tier 0 deterministic behavior on missing key, timeout, or HTTP error.
+  enabled: false
+  model: "gemini-decision-2"
+  apiBaseUrl: "https://generativelanguage.googleapis.com/v1beta"
+  apiKeyEnvVar: "GEMINI_API_KEY"   # env var name only — never put secrets in this file
+  confidenceThreshold: 0.7         # 0.0–1.0 probability floor for accepting a `noul` answer
+  timeoutMs: 800                   # bounded timeout; keep well below hooks.timeoutMs
+  useFor:
+    routing: true                  # semantic domain routing when deterministic match is dormant
+    reranking: true                # parallel relevance re-ranking of deterministic candidates
+    generalizability: true         # runs AFTER deterministic secret/path regex in `harvest`

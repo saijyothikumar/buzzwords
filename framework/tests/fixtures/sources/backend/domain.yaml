@@ -1,0 +1,8 @@
+id: backend
+title: Backend Engineering
+description: API, caching, and validation buzzwords (synthetic fixture)
+triggers: [cache, api, validation, form, query, database]
+negative_triggers: [css animation]
+facets:
+  layer: [api, persistence, service]
+fallback_scale: null

@@ -1,0 +1,57 @@
+# Engineering Knowledge System — Closed Lists Schema (Foundation Spec v1.1)
+# Source: FOUNDATION.md §3.3
+# Rule: Adding a new value requires a written reason in the meta layer.
+
+types:
+  - entrypoint
+  - index
+  - family
+  - entry
+  - constraint
+  - guide
+  - router
+  - meta
+
+kinds:
+  - principle
+  - pattern
+  - antipattern
+  - checklist
+  - rule
+  - decision
+  - case
+  - metric
+
+priority:
+  - always
+  - situational
+  - niche
+
+applicability:
+  - mandatory
+  - recommended
+  - optional
+  - conditional
+  - exception
+
+status:
+  - active
+  - experimental
+  - parked
+  - deprecated
+
+severity:
+  - blocker
+  - major
+  - minor
+
+# Optional starter relation labels for typed links (see FOUNDATION.md §3.5)
+relations:
+  - related
+  - depends-on
+  - supersedes
+  - distinct-from
+  - same-as
+
+# Domain-declared example only (omit or replace per domain; see FOUNDATION.md §8.2)
+fallback_classes: [F0, F1, F2, F3, F4, F5]

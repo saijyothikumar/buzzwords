@@ -1,0 +1,67 @@
+# Engineering Knowledge System — Node Kind Examples (Foundation Spec v1.1)
+# Source: FOUNDATION.md §3.6
+# All structured fields live inside YAML frontmatter for uniform parsing.
+
+---
+# Kind: checklist
+name: form-review
+slug: form-review
+type: entry
+kind: checklist
+priority: always
+applicability: conditional
+status: active
+items:
+  - id: FR-01
+    check: "validate on blur and clear on valid"
+    severity: major
+  - id: FR-02
+    check: "every input has a visible focus state"
+    severity: blocker
+
+---
+# Kind: rule (if-then / production rule)
+name: cache-invalidation-on-write
+slug: cache-invalidation-on-write
+type: entry
+kind: rule
+priority: always
+applicability: conditional
+status: active
+when: "a write changes data that is cached"
+then: "invalidate or update the cache entry before returning"
+unless: "the cache is explicitly write-through and consistent"
+scope: "application layer; not CDN"
+related: [cache-aside, read-through]
+
+---
+# Kind: decision (branching context-dependent choice)
+name: consistency-choice
+slug: consistency-choice
+type: entry
+kind: decision
+priority: situational
+applicability: conditional
+status: active
+if:
+  - "the data is read far more than written"
+  - "stale reads are acceptable for a bounded window"
+then:
+  - "prefer cache-aside with TTL"
+  - "document the staleness window"
+else:
+  - "prefer read-through or strong consistency"
+
+---
+# Kind: case (problem, context, solution, outcome)
+name: n-plus-one-in-orm
+slug: n-plus-one-in-orm
+type: entry
+kind: case
+priority: situational
+applicability: exception
+status: active
+problem: "list page loads one query per row"
+context: "ORM lazy loading, small page size, high request rate"
+solution: "eager load or batch fetch; add a query-count check"
+outcome: "request query count becomes constant"

@@ -1,0 +1,102 @@
+# Engineering Knowledge System — Worked Example & Conflict Pair (Foundation Spec v1.1)
+# Source: FOUNDATION.md §19.3 and §20
+# Multi-document YAML: copy and adapt these nodes for a real domain.
+# Note: source URL and fetch date below are illustrative placeholders.
+
+---
+# Family file frontmatter: content/form-validation.md (§20.1)
+name: form-validation
+slug: form-validation
+type: family
+kind: checklist
+priority: always
+applicability: conditional
+status: active
+domain: interface
+minimums: [focus-visible, reduced-motion]
+facets:
+  surface: [form]
+  phase: [input]
+  quality: [accessibility, ux]
+related: [input-states, error-display]
+
+---
+# Rule node: content/validate-on-blur.md (§20.2)
+name: validate-on-blur
+slug: validate-on-blur
+id: FV-01
+type: entry
+kind: rule
+priority: always
+applicability: mandatory
+status: active
+domain: interface
+family: form-validation
+when: "a user leaves a field and the value has changed"
+then: "validate the field and show an error if invalid"
+unless: "the field is empty and optional"
+scope: "text inputs, selects, and date fields; not checkboxes"
+conflicts: [validate-on-change]
+related: [clear-error-on-valid, validation-timing-choice]
+source:
+  url: https://www.nngroup.com/articles/errors-forms-design-guidelines/
+  license: proprietary
+  author: Nielsen Norman Group
+  fetched: 2025-01-15
+
+---
+# Conflicting rule node: validate-on-change (§19.3)
+name: validate-on-change
+slug: validate-on-change
+type: entry
+kind: rule
+priority: always
+applicability: conditional
+status: active
+conflicts: [validate-on-blur]
+scope: "fields where the format is constrained and feedback is immediate"
+
+---
+# Decision node resolving the conflict: validation-timing-choice (§19.3)
+name: validation-timing-choice
+slug: validation-timing-choice
+type: entry
+kind: decision
+priority: situational
+applicability: conditional
+status: active
+if:
+  - "the field has a format constraint (email, date, phone)"
+then:
+  - "validate on change for format constraints"
+  - "validate on blur for everything else"
+else:
+  - "validate on blur"
+related: [validate-on-change, validate-on-blur]
+
+---
+# Checklist node: content/form-review.md (§20.3)
+name: form-review
+slug: form-review
+id: FV-05
+type: entry
+kind: checklist
+priority: always
+applicability: conditional
+status: active
+domain: interface
+family: form-validation
+items:
+  - id: FV-05-01
+    check: "every input validates on blur and clears on valid"
+    severity: major
+  - id: FV-05-02
+    check: "focus-visible present on every input"
+    severity: blocker
+  - id: FV-05-03
+    check: "errors appear at the field, not in a global banner"
+    severity: major
+  - id: FV-05-04
+    check: "optional fields are marked when most fields are required"
+    severity: minor
+related: [validate-on-blur, clear-error-on-valid, error-placement]

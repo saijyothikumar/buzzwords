@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/hooks.schema.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "command": "node",
+        "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "SessionStart"]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "command": "node",
+        "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "UserPromptSubmit"]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "command": "node",
+        "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "PreToolUse"]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "command": "node",
+        "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "PostToolUse"]
+      }
+    ],
+    "Stop": [
+      {
+        "command": "node",
+        "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "Stop"]
+      }
+    ]
+  }
+}

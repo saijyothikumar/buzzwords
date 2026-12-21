@@ -1,0 +1,187 @@
+import { parseAllDocuments } from "yaml";
+import { SourceProvenanceSchema, type GraphDiagnostic, type GraphNode } from "../schemas/graph.js";
+import {
+  fileStem,
+  normalizeApplicability,
+  normalizeKind,
+  normalizePriority,
+  normalizeStatus,
+  normalizeType,
+  pickExtras,
+  slugify,
+  toFacetMap,
+  toStringArray,
+  type FormatParser,
+  type ParsedFileResult,
+  type ParserContext,
+} from "./types.js";
+
+const KNOWN_KEYS = new Set([
+  "name",
+  "slug",
+  "id",
+  "domain",
+  "family",
+  "type",
+  "kind",
+  "priority",
+  "applicability",
+  "status",
+  "summary",
+  "description",
+  "aliases",
+  "tags",
+  "facets",
+  "scope",
+  "effect",
+  "fallback",
+  "minimums",
+  "related",
+  "conflicts",
+  "same_as",
+  "sameAs",
+  "distinct_from",
+  "distinctFrom",
+  "supersedes",
+  "depends_on",
+  "dependsOn",
+  "source",
+]);
+
+function recordToNode(
+  rec: Record<string, unknown>,
+  ctx: ParserContext,
+  fallbackIdx: number,
+): GraphNode {
+  const domain = String(rec.domain ?? ctx.domain).trim() || ctx.domain;
+  const rawName = String(rec.name ?? rec.slug ?? rec.id ?? `${fileStem(ctx.relPath)}-${fallbackIdx}`).trim();
+  const slug = slugify(String(rec.slug ?? rawName));
+  const id = typeof rec.id === "string" && rec.id.trim() ? rec.id.trim() : undefined;
+  const sourceParsed = rec.source
+    ? SourceProvenanceSchema.safeParse(rec.source)
+    : undefined;
+
+  return {
+    uid: `${domain}:${id ?? slug}`,
+    id,
+    slug,
+    name: rawName,
+    domain,
+    family: typeof rec.family === "string" ? slugify(rec.family) : fileStem(ctx.relPath),
+    type: normalizeType(rec.type ?? "entry"),
+    kind: normalizeKind(rec.kind ?? "principle"),
+    priority: normalizePriority(rec.priority),
+    applicability: normalizeApplicability(rec.applicability),
+    status: normalizeStatus(rec.status),
+    summary: String(rec.summary ?? rec.description ?? rawName).trim(),
+    aliases: toStringArray(rec.aliases),
+    tags: toStringArray(rec.tags),
+    facets: toFacetMap(rec.facets),
+    scope: typeof rec.scope === "string" ? rec.scope.trim() : undefined,
+    effect: typeof rec.effect === "string" ? rec.effect.trim() : undefined,
+    fallback: typeof rec.fallback === "string" ? rec.fallback.trim() : undefined,
+    minimums: toStringArray(rec.minimums),
+    related: toStringArray(rec.related),
+    conflicts: toStringArray(rec.conflicts),
+    sameAs: toStringArray(rec.same_as ?? rec.sameAs),
+    distinctFrom: toStringArray(rec.distinct_from ?? rec.distinctFrom),
+    supersedes: toStringArray(rec.supersedes),
+    dependsOn: toStringArray(rec.depends_on ?? rec.dependsOn),
+    source: sourceParsed?.success ? sourceParsed.data : undefined,
+    filePath: ctx.relPath,
+    lineStart: 1,
+    parser: "structured-data",
+    extras: pickExtras(rec, KNOWN_KEYS),
+  };
+}
+
+export const structuredDataParser: FormatParser = {
+  name: "structured-data",
+
+  canParse(ctx: ParserContext): boolean {
+    return /\.(ya?ml|json)$/i.test(ctx.relPath);
+  },
+
+  parse(ctx: ParserContext): ParsedFileResult {
+    const diagnostics: GraphDiagnostic[] = [];
+    const nodes: GraphNode[] = [];
+
+    let docs: unknown[] = [];
+    try {
+      if (ctx.relPath.toLowerCase().endsWith(".json")) {
+        docs = [JSON.parse(ctx.content)];
+      } else {
+        docs = parseAllDocuments(ctx.content).map((doc) => {
+          if (doc.errors.length > 0) {
+            throw new Error(doc.errors.map((e) => e.message).join("; "));
+          }
+          return doc.toJSON();
+        });
+      }
+    } catch (err) {
+      diagnostics.push({
+        code: "STRUCTURED_PARSE_ERROR",
+        severity: "error",
+        message: err instanceof Error ? err.message : String(err),
+        filePath: ctx.relPath,
+      });
+      return { nodes, diagnostics };
+    }
+
+    let idx = 1;
+    let domainMeta: ParsedFileResult["domainMeta"];
+
+    for (const doc of docs) {
+      if (!doc || typeof doc !== "object") continue;
+      if (Array.isArray(doc)) {
+        for (const item of doc) {
+          if (item && typeof item === "object" && !Array.isArray(item)) {
+            nodes.push(recordToNode(item as Record<string, unknown>, ctx, idx++));
+          }
+        }
+        continue;
+      }
+
+      const obj = doc as Record<string, unknown>;
+      // Domain descriptor YAML (e.g. domain.yaml)
+      if (
+        (ctx.relPath.endsWith("domain.yaml") ||
+          ctx.relPath.endsWith("domain.yml") ||
+          ctx.relPath.endsWith("domain.json")) &&
+        !obj.entries &&
+        !obj.nodes
+      ) {
+        domainMeta = {
+          id: String(obj.id ?? obj.domain ?? ctx.domain),
+          title: String(obj.title ?? obj.name ?? ctx.domain),
+          description: String(obj.description ?? ""),
+          triggers: toStringArray(obj.triggers),
+          negativeTriggers: toStringArray(obj.negative_triggers ?? obj.negativeTriggers),
+          facets: toFacetMap(obj.facets),
+          priorityScale: toStringArray(obj.priority_scale ?? obj.priorityScale).length
+            ? toStringArray(obj.priority_scale ?? obj.priorityScale)
+            : ["always", "situational", "niche"],
+          fallbackScale:
+            obj.fallback_scale || obj.fallbackScale || obj.fallback_classes
+              ? toStringArray(obj.fallback_scale ?? obj.fallbackScale ?? obj.fallback_classes)
+              : null,
+          sourcePath: ctx.relPath,
+        };
+        continue;
+      }
+
+      const list = obj.entries ?? obj.nodes ?? obj.items;
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          if (item && typeof item === "object" && !Array.isArray(item)) {
+            nodes.push(recordToNode(item as Record<string, unknown>, ctx, idx++));
+          }
+        }
+      } else if (obj.name || obj.slug || obj.id) {
+        nodes.push(recordToNode(obj, ctx, idx++));
+      }
+    }
+
+    return { domainMeta, nodes, diagnostics };
+  },
+};

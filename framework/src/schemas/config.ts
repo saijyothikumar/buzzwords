@@ -1,0 +1,135 @@
+import { z } from "zod";
+
+export const HookEventNameSchema = z.enum([
+  "SessionStart",
+  "UserPromptSubmit",
+  "PreToolUse",
+  "PostToolUse",
+  "Stop",
+]);
+
+export type HookEventName = z.infer<typeof HookEventNameSchema>;
+
+export const HarnessAdapterNameSchema = z.enum([
+  "auto",
+  "agent-plugins-1.1",
+  "claude-code",
+  "cursor",
+  "antigravity",
+  "generic",
+]);
+
+export type HarnessAdapterName = z.infer<typeof HarnessAdapterNameSchema>;
+
+export const ParserNameSchema = z.enum([
+  "family-table",
+  "frontmatter-node",
+  "structured-data",
+  "generic-markdown",
+]);
+
+export type ParserName = z.infer<typeof ParserNameSchema>;
+
+export const ApprovalModeSchema = z.enum(["mandatory", "optional", "off"]);
+export type ApprovalMode = z.infer<typeof ApprovalModeSchema>;
+
+export const ParserOverrideSchema = z.object({
+  glob: z.string().min(1),
+  parser: ParserNameSchema,
+});
+
+export const BuzzwordsConfigSchema = z.object({
+  configVersion: z.literal(1),
+  paths: z
+    .object({
+      sourcesDir: z.string().min(1).default("../sources"),
+      indexDir: z.string().min(1).default("../index"),
+      stateDir: z.string().min(1).default(".state"),
+    })
+    .prefault({}),
+  harness: z
+    .object({
+      adapter: HarnessAdapterNameSchema.default("auto"),
+    })
+    .prefault({}),
+  hooks: z
+    .object({
+      mode: z.enum(["advisory", "strict"]).default("advisory"),
+      timeoutMs: z.number().int().min(100).max(60000).default(5000),
+      enabledEvents: z
+        .array(HookEventNameSchema)
+        .default([
+          "SessionStart",
+          "UserPromptSubmit",
+          "PreToolUse",
+          "PostToolUse",
+          "Stop",
+        ]),
+    })
+    .prefault({}),
+  selection: z
+    .object({
+      maxChecklistItems: z.number().int().min(1).max(100).default(10),
+      maxInjectedTokens: z.number().int().min(50).max(8000).default(450),
+      minScore: z.number().min(0).default(1),
+      includeDomains: z.array(z.string().min(1)).default([]),
+      excludeDomains: z.array(z.string().min(1)).default([]),
+      includeExperimental: z.boolean().default(false),
+    })
+    .prefault({}),
+  parsers: z
+    .object({
+      overrides: z.array(ParserOverrideSchema).default([]),
+    })
+    .prefault({}),
+  review: z
+    .object({
+      autoTriggerHarvester: z.boolean().default(false),
+      autoTriggerReviewerAgent: z.boolean().default(false),
+      approvalMode: ApprovalModeSchema.default("mandatory"),
+      generalizabilityCheck: z.boolean().default(true),
+      maxCandidatesPerSession: z.number().int().min(1).max(50).default(5),
+    })
+    .prefault({}),
+  telemetry: z
+    .object({
+      enabled: z.boolean().default(true),
+      logMisses: z.boolean().default(true),
+    })
+    .prefault({}),
+  decision: z
+    .object({
+      enabled: z.boolean().default(false),
+      model: z.string().min(1).default("gemini-decision-2"),
+      apiBaseUrl: z
+        .string()
+        .url()
+        .default("https://generativelanguage.googleapis.com/v1beta"),
+      apiKeyEnvVar: z.string().min(1).default("GEMINI_API_KEY"),
+      confidenceThreshold: z.number().min(0).max(1).default(0.7),
+      timeoutMs: z.number().int().min(100).max(10000).default(800),
+      useFor: z
+        .object({
+          routing: z.boolean().default(true),
+          reranking: z.boolean().default(true),
+          generalizability: z.boolean().default(true),
+        })
+        .prefault({}),
+    })
+    .prefault({}),
+});
+
+export type BuzzwordsConfig = z.infer<typeof BuzzwordsConfigSchema>;
+
+export interface ResolvedBuzzwordsConfig extends BuzzwordsConfig {
+  configPath: string;
+  baseDir: string;
+  resolvedPaths: {
+    sourcesDir: string;
+    indexDir: string;
+    stateDir: string;
+    parkingDir: string;
+    telemetryFile: string;
+    activeChecklistFile: string;
+  };
+}
