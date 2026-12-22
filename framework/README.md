@@ -1,4 +1,4 @@
-# Buzzwords Engine (`v0.1.0`)
+# Buzzwords Engine (`v0.2.0`)
 
 Self-contained TypeScript / Node.js engine built on **Agent Plugins 1.1**. Everything stays inside `framework/` so agents never confuse engine code with future domain content in `../sources/`.
 
@@ -13,8 +13,11 @@ npm test
 node dist/cli.js doctor
 node dist/cli.js build
 node dist/cli.js match "add button press animation"
+node dist/cli.js expand motion:BT-02
 node dist/cli.js probe tests/probes/sample-probes.yaml
 node dist/cli.js audit BT-01
+node dist/cli.js trace --limit 20
+node dist/cli.js feedback --trace <traceId> --uid motion:BT-02 --verdict applied
 node dist/cli.js harvest candidate.yaml
 ```
 
@@ -22,7 +25,7 @@ node dist/cli.js harvest candidate.yaml
 
 | Path | Responsibility |
 |---|---|
-| `plugin.json` / `hooks.json` | Agent Plugins `1.1.0` manifest and 5 lifecycle hook declarations (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`). |
+| `plugin.json` / `hooks.json` | Agent Plugins `1.1.0` manifest and active lifecycle hook declarations (`SessionStart`, `UserPromptSubmit`, `Stop`). |
 | `buzzwords.config.yaml` | Single centralized settings file (`configVersion: 1`). |
 | `src/schemas/` | Zod schemas for config, normalized graph nodes/edges, hooks, harvest candidates, and routing probes. |
 | `src/parsers/` | Pluggable heterogeneous parsers (`family-table`, `frontmatter-node`, `structured-data`, `generic-markdown` fallback). |
@@ -43,11 +46,11 @@ All settings live in `framework/buzzwords.config.yaml`:
 | `paths` | `sourcesDir`, `indexDir`, `stateDir` | Relative to `framework/`. Missing `sourcesDir` compiles an empty graph safely. |
 | `harness` | `adapter` | `auto` detects Claude Code (`hookSpecificOutput.additionalContext`) vs. Agent Plugins 1.1 flat `additional_context`. |
 | `hooks` | `mode`, `timeoutMs`, `enabledEvents` | Keep `advisory` for fail-open prompting; switch to `strict` only when enforcing hard gates. |
-| `selection` | `maxChecklistItems`, `maxInjectedTokens`, `minScore`, `includeDomains`, `excludeDomains`, `includeExperimental` | Enforces tight context budgets and domain dormancy. |
+| `selection` | `maxChecklistItems` (up to `200`), `maxInjectedTokens` (up to `30000`, estimated via `chars/4`), `softOverflowPct`, `hardMaxTokens`, `detailLevel` (`compact \| standard \| rich`), `minScore`, `includeDomains`, `excludeDomains`, `includeExperimental` | Soft-budgeted coherent units with optional overflow and progressive disclosure via `buzzwords expand`. |
 | `parsers` | `overrides` | Map file globs to `family-table`, `frontmatter-node`, `structured-data`, or `generic-markdown`. |
 | `review` | `autoTriggerHarvester`, `autoTriggerReviewerAgent`, `approvalMode`, `generalizabilityCheck`, `maxCandidatesPerSession` | Controls end-of-session harvesting, optional reviewer subagent directive, and `mandatory \| optional \| off` approval. |
-| `telemetry` | `enabled`, `logMisses` | Writes local `.state/telemetry.jsonl` (gitignored). |
-| `decision` | `enabled` (`false`), `model` (`gemini-decision-2`), `apiKeyEnvVar` (`GEMINI_API_KEY`), `confidenceThreshold`, `timeoutMs`, `useFor` | Strictly opt-in System 1 tier. Set `GEMINI_API_KEY` in your shell env (never in YAML). Fails open to Tier 0 deterministic on error/timeout. |
+| `telemetry` | `enabled`, `logMisses` | Writes bounded, zero-PII `.state/telemetry.jsonl` (hashed `sessionId`, no prompts/paths/definitions). |
+| `decision` | `enabled` (default `false`), `model` (`gemini-decision-2`), `apiKeyEnvVar` (`GEMINI_API_KEY`), `confidenceThreshold`, `timeoutMs`, `useFor` | Opt-in System 1 tier using single-pass batched entry scoring (`<=60` entries), re-ranking, and post-privacy-check generalizability. Fails open to Tier 0 deterministic on error/timeout. |
 
 ## Upgrading Agent Plugins or Adding a Parser
 

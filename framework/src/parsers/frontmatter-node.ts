@@ -6,8 +6,8 @@ import {
   normalizeApplicability,
   normalizeKind,
   normalizePriority,
-  normalizeStatus,
   normalizeType,
+  resolveNodeStatus,
   pickExtras,
   slugify,
   toFacetMap,
@@ -109,9 +109,7 @@ export const frontmatterNodeParser: FormatParser = {
     const id = typeof d.id === "string" && d.id.trim() ? d.id.trim() : undefined;
     const uid = `${domain}:${id ?? slug}`;
     const type = normalizeType(d.type ?? "entry");
-    const rawStatus = ctx.relPath.toLowerCase().includes("/parking/")
-      ? "parked"
-      : d.status;
+    const status = resolveNodeStatus(d.status, ctx.relPath, diagnostics, "active", uid);
 
     const sourceParsed = d.source
       ? SourceProvenanceSchema.safeParse(d.source)
@@ -137,7 +135,7 @@ export const frontmatterNodeParser: FormatParser = {
       kind: normalizeKind(d.kind ?? "principle"),
       priority: normalizePriority(d.priority),
       applicability: normalizeApplicability(d.applicability),
-      status: normalizeStatus(rawStatus),
+      status,
       summary: deriveSummary(d, fm.body, name),
       aliases: toStringArray(d.aliases),
       tags: toStringArray(d.tags),

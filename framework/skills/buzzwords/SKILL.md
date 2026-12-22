@@ -24,5 +24,9 @@ engine located in `framework/`.
 
 - `node dist/cli.js doctor` — check config, index freshness, and harness adapter.
 - `node dist/cli.js build` — compile heterogeneous `sources/` into `index/graph.json`.
-- `node dist/cli.js match "<prompt>"` — dry-run matching and micro-checklist output.
+- `node dist/cli.js match "<prompt>"` — dry-run matching and budgeted checklist output.
+- `node dist/cli.js expand <uid|id|slug>` — inspect a single concept with full metadata and graph edges.
+- `node dist/cli.js audit [minimums...]` — print the canonical audit output **template** (not automated scanning).
+- `node dist/cli.js trace [--limit N] [--id <traceId>]` — inspect minimal zero-PII selection traces.
+- `node dist/cli.js feedback --trace <id> --uid <uid> --verdict <verdict>` — record lightweight concept feedback.
 - `node dist/cli.js probe <file>` — run declarative routing probe tests.

@@ -34,21 +34,52 @@ export interface DecisionResponse {
   };
 }
 
-/**
- * Optional System 1 client for Google's Decisions API (`gemini-decision-2`).
- * Uses native Node `fetch` + `AbortSignal.timeout`; fails open (returns `null`)
- * when disabled, unconfigured, timed out, or unreachable so hooks never break.
- */
-export async function callGeminiDecisions(
+const TRUSTED_DECISION_HOSTS = new Set(["generativelanguage.googleapis.com"]);
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+export function isTrustedApiBaseUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    if (LOOPBACK_HOSTS.has(host)) {
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    }
+    return parsed.protocol === "https:" && TRUSTED_DECISION_HOSTS.has(host);
+  } catch {
+    return false;
+  }
+}
+
+export interface DecisionCallMeta {
+  status: "invoked" | "unavailable" | "error" | "skipped";
+  reason?: string;
+  durationMs: number;
+  inputTokens?: number;
+}
+
+export interface DecisionCallResult {
+  response: DecisionResponse | null;
+  meta: DecisionCallMeta;
+}
+
+export async function callGeminiDecisionsDetailed(
   settings: DecisionSettings,
   input: string,
   questions: Record<string, DecisionQuestion>,
   fetchImpl: typeof fetch = fetch,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<DecisionResponse | null> {
-  if (!settings.enabled || Object.keys(questions).length === 0) return null;
+): Promise<{ response: DecisionResponse | null; status: DecisionCallMeta["status"]; reason?: string; durationMs: number; inputTokens?: number }> {
+  const start = performance.now();
+  if (!settings.enabled || Object.keys(questions).length === 0) {
+    return { response: null, status: "skipped", reason: "disabled_or_empty", durationMs: 0 };
+  }
+  if (!isTrustedApiBaseUrl(settings.apiBaseUrl)) {
+    return { response: null, status: "unavailable", reason: "untrusted_endpoint", durationMs: 0 };
+  }
   const apiKey = env[settings.apiKeyEnvVar]?.trim();
-  if (!apiKey) return null;
+  if (!apiKey) {
+    return { response: null, status: "unavailable", reason: "missing_api_key", durationMs: 0 };
+  }
 
   const base = settings.apiBaseUrl.replace(/\/+$/, "");
   const url = `${base}/decisions`;
@@ -67,39 +98,70 @@ export async function callGeminiDecisions(
       }),
       signal: AbortSignal.timeout(settings.timeoutMs),
     });
-    if (!res.ok) return null;
+    const durationMs = Math.round(performance.now() - start);
+    if (!res.ok) {
+      return { response: null, status: "error", reason: `http_${res.status}`, durationMs };
+    }
     const data = (await res.json()) as Partial<DecisionResponse>;
     if (!data || typeof data !== "object" || !data.answers || typeof data.answers !== "object") {
-      return null;
+      return { response: null, status: "error", reason: "malformed_response", durationMs };
     }
-    return data as DecisionResponse;
-  } catch {
-    return null;
+    return {
+      response: data as DecisionResponse,
+      status: "invoked",
+      durationMs,
+      inputTokens: data.usage?.total_input_tokens,
+    };
+  } catch (err) {
+    const durationMs = Math.round(performance.now() - start);
+    const name = err instanceof Error ? err.name : "";
+    return {
+      response: null,
+      status: "error",
+      reason: name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error",
+      durationMs,
+    };
   }
+}
+
+export async function callGeminiDecisions(
+  settings: DecisionSettings,
+  input: string,
+  questions: Record<string, DecisionQuestion>,
+  fetchImpl: typeof fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<DecisionResponse | null> {
+  const res = await callGeminiDecisionsDetailed(settings, input, questions, fetchImpl, env);
+  return res.response;
+}
+
+function isProbability(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
 export function readNoulScore(
   resp: DecisionResponse,
   key: string,
 ): { probability: number; confidence: number } | null {
+  if (!Object.hasOwn(resp.answers, key)) return null;
   const ans = resp.answers[key] as Partial<NoulAnswer> | undefined;
-  if (!ans || ans.type !== "noul" || typeof ans.noul !== "number") return null;
-  const confidence = typeof ans.confidence === "number" ? ans.confidence : ans.noul;
+  if (!ans || ans.type !== "noul" || !isProbability(ans.noul)) return null;
+  const confidence = isProbability(ans.confidence)
+    ? ans.confidence
+    : Math.max(ans.noul, 1 - ans.noul);
   return { probability: ans.noul, confidence };
 }
 
-/**
- * Parallel `noul` relevance checks across domains for vague/semantic prompts.
- * Returns matched domain IDs above `confidenceThreshold`, or `null` on fallback.
- */
-export async function routeDomainsWithDecision(
+export async function routeDomainsWithDecisionDetailed(
   settings: DecisionSettings,
   prompt: string,
   domains: DomainMeta[],
   fetchImpl: typeof fetch = fetch,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<string[] | null> {
-  if (!settings.enabled || !settings.useFor.routing || domains.length === 0) return null;
+): Promise<{ domains: string[] | null; meta: DecisionCallMeta }> {
+  if (!settings.enabled || !settings.useFor.routing || domains.length === 0) {
+    return { domains: null, meta: { status: "skipped", reason: "disabled_or_no_domains", durationMs: 0 } };
+  }
   const questions: Record<string, DecisionQuestion> = {};
   for (const dom of domains.slice(0, 100)) {
     questions[dom.id] = {
@@ -107,30 +169,85 @@ export async function routeDomainsWithDecision(
       instructions: `Does this user request involve "${dom.title}" (${dom.description || dom.triggers.join(", ")})?`,
     };
   }
-  const resp = await callGeminiDecisions(settings, prompt, questions, fetchImpl, env);
-  if (!resp) return null;
+  const call = await callGeminiDecisionsDetailed(settings, prompt, questions, fetchImpl, env);
+  if (!call.response) {
+    return {
+      domains: null,
+      meta: { status: call.status, reason: call.reason, durationMs: call.durationMs },
+    };
+  }
 
-  return domains
+  const matched = domains
     .filter((dom) => {
-      const score = readNoulScore(resp, dom.id);
+      const score = readNoulScore(call.response!, dom.id);
       return score !== null && score.probability >= settings.confidenceThreshold;
     })
     .map((dom) => dom.id);
+  return {
+    domains: matched,
+    meta: { status: "invoked", durationMs: call.durationMs, inputTokens: call.inputTokens },
+  };
 }
 
-/**
- * Re-ranks deterministic top-K candidate nodes using a single parallel call.
- * Returns UID -> probability map, or `null` on fallback.
- */
-export async function rerankCandidatesWithDecision(
+export async function routeDomainsWithDecision(
+  settings: DecisionSettings,
+  prompt: string,
+  domains: DomainMeta[],
+  fetchImpl: typeof fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string[] | null> {
+  const res = await routeDomainsWithDecisionDetailed(settings, prompt, domains, fetchImpl, env);
+  return res.domains;
+}
+
+export async function scoreEntriesWithDecisionDetailed(
+  settings: DecisionSettings,
+  prompt: string,
+  entries: GraphNode[],
+  fetchImpl: typeof fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ scores: Map<string, number> | null; meta: DecisionCallMeta }> {
+  if (!settings.enabled || !settings.useFor.routing || entries.length === 0) {
+    return { scores: null, meta: { status: "skipped", reason: "disabled_or_no_entries", durationMs: 0 } };
+  }
+  const subset = entries.slice(0, 60);
+  const questions: Record<string, DecisionQuestion> = {};
+  subset.forEach((node, idx) => {
+    questions[`e_${idx}`] = {
+      type: "noul",
+      instructions: `Does the engineering rule "${node.name}" (${node.summary}) directly apply to this user request?`,
+    };
+  });
+  const call = await callGeminiDecisionsDetailed(settings, prompt, questions, fetchImpl, env);
+  if (!call.response) {
+    return {
+      scores: null,
+      meta: { status: call.status, reason: call.reason, durationMs: call.durationMs },
+    };
+  }
+
+  const scores = new Map<string, number>();
+  subset.forEach((node, idx) => {
+    const score = readNoulScore(call.response!, `e_${idx}`);
+    if (score !== null && score.probability >= settings.confidenceThreshold) {
+      scores.set(node.uid, score.probability);
+    }
+  });
+  return {
+    scores,
+    meta: { status: "invoked", durationMs: call.durationMs, inputTokens: call.inputTokens },
+  };
+}
+
+export async function rerankCandidatesWithDecisionDetailed(
   settings: DecisionSettings,
   prompt: string,
   candidates: GraphNode[],
   fetchImpl: typeof fetch = fetch,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<Map<string, number> | null> {
+): Promise<{ scores: Map<string, number> | null; meta: DecisionCallMeta }> {
   if (!settings.enabled || !settings.useFor.reranking || candidates.length === 0) {
-    return null;
+    return { scores: null, meta: { status: "skipped", reason: "disabled_or_no_candidates", durationMs: 0 } };
   }
   const subset = candidates.slice(0, 50);
   const questions: Record<string, DecisionQuestion> = {};
@@ -140,15 +257,34 @@ export async function rerankCandidatesWithDecision(
       instructions: `Is this checklist rule directly relevant to the user request? Rule: "${node.name} — ${node.summary}"`,
     };
   });
-  const resp = await callGeminiDecisions(settings, prompt, questions, fetchImpl, env);
-  if (!resp) return null;
+  const call = await callGeminiDecisionsDetailed(settings, prompt, questions, fetchImpl, env);
+  if (!call.response) {
+    return {
+      scores: null,
+      meta: { status: call.status, reason: call.reason, durationMs: call.durationMs },
+    };
+  }
 
   const scores = new Map<string, number>();
   subset.forEach((node, idx) => {
-    const score = readNoulScore(resp, `c_${idx}`);
+    const score = readNoulScore(call.response!, `c_${idx}`);
     if (score !== null) scores.set(node.uid, score.probability);
   });
-  return scores;
+  return {
+    scores,
+    meta: { status: "invoked", durationMs: call.durationMs, inputTokens: call.inputTokens },
+  };
+}
+
+export async function rerankCandidatesWithDecision(
+  settings: DecisionSettings,
+  prompt: string,
+  candidates: GraphNode[],
+  fetchImpl: typeof fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Map<string, number> | null> {
+  const res = await rerankCandidatesWithDecisionDetailed(settings, prompt, candidates, fetchImpl, env);
+  return res.scores;
 }
 
 /**

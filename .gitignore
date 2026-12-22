@@ -13,3 +13,7 @@ framework/.state/
 .DS_Store
 Thumbs.db
 *.log
+
+# Editor / agent / scratch artifacts
+.serena/
+scratch/

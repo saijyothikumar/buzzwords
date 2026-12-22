@@ -25,11 +25,23 @@ export const NormalizedHookOutputSchema = z.object({
 
 export type NormalizedHookOutput = z.infer<typeof NormalizedHookOutputSchema>;
 
+const WINDOWS_RESERVED_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i;
+const SAFE_IDENT_RE = /^[a-z0-9](?:[a-z0-9_-]{0,78}[a-z0-9])?$/i;
+
+export const SafeIdentifierSchema = z
+  .string()
+  .min(1)
+  .max(80)
+  .refine(
+    (v) => SAFE_IDENT_RE.test(v) && !WINDOWS_RESERVED_RE.test(v),
+    "Must be a safe identifier (letters, digits, hyphen, underscore; no path separators or reserved device names)",
+  );
+
 export const HarvestCandidateSchema = z.object({
   name: z.string().min(1),
-  slug: z.string().min(1),
-  domain: z.string().min(1),
-  family: z.string().optional(),
+  slug: SafeIdentifierSchema,
+  domain: SafeIdentifierSchema,
+  family: SafeIdentifierSchema.optional(),
   kind: NodeKindSchema.default("rule"),
   priority: PrioritySchema.default("situational"),
   applicability: ApplicabilitySchema.default("recommended"),

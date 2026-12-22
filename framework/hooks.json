@@ -13,18 +13,6 @@
         "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "UserPromptSubmit"]
       }
     ],
-    "PreToolUse": [
-      {
-        "command": "node",
-        "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "PreToolUse"]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "command": "node",
-        "args": ["${PLUGIN_ROOT}/dist/cli.js", "hook", "PostToolUse"]
-      }
-    ],
     "Stop": [
       {
         "command": "node",

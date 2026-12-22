@@ -169,12 +169,42 @@ export function normalizeType(
   }
 }
 
+export function isParkedPath(relPath: string): boolean {
+  const normalized = relPath.replace(/\\/g, "/").toLowerCase();
+  return /(?:^|\/)parking(?:\/|$)/.test(normalized);
+}
+
 export function normalizeStatus(
   value: unknown,
 ): "active" | "experimental" | "parked" | "deprecated" {
   const s = String(value ?? "").trim().toLowerCase();
   if (s === "experimental" || s === "parked" || s === "deprecated") return s;
   return "active";
+}
+
+export function resolveNodeStatus(
+  rawStatus: unknown,
+  relPath: string,
+  diagnostics: GraphDiagnostic[],
+  defaultStatus: "active" | "experimental" | "parked" | "deprecated" = "active",
+  uid?: string,
+): "active" | "experimental" | "parked" | "deprecated" {
+  const parked = isParkedPath(relPath);
+  if (rawStatus === undefined || rawStatus === null || String(rawStatus).trim() === "") {
+    return parked ? "parked" : defaultStatus;
+  }
+  const s = String(rawStatus).trim().toLowerCase();
+  if (s === "active" || s === "experimental" || s === "parked" || s === "deprecated") {
+    return parked ? "parked" : s;
+  }
+  diagnostics.push({
+    code: "INVALID_STATUS",
+    severity: "warning",
+    message: `Invalid status "${String(rawStatus)}" in ${relPath}; defaulting to "${parked ? "parked" : defaultStatus}".`,
+    filePath: relPath,
+    ...(uid ? { uid } : {}),
+  });
+  return parked ? "parked" : defaultStatus;
 }
 
 export function normalizeApplicability(
@@ -202,6 +232,31 @@ export function pickExtras(
     if (!knownKeys.has(k) && v !== undefined) extras[k] = v;
   }
   return extras;
+}
+
+export function stripFencedCodeBlocks(markdown: string): string {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  let fenceChar: string | null = null;
+  let fenceLen = 0;
+  return lines
+    .map((line) => {
+      const open = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fenceChar === null && open?.[1]) {
+        fenceChar = open[1][0]!;
+        fenceLen = open[1].length;
+        return "";
+      }
+      if (fenceChar !== null) {
+        const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
+        if (closeRe.test(line)) {
+          fenceChar = null;
+          fenceLen = 0;
+        }
+        return "";
+      }
+      return line;
+    })
+    .join("\n");
 }
 
 export function firstHeading(body: string): string | undefined {

@@ -6,7 +6,8 @@ import {
   normalizeApplicability,
   normalizeKind,
   normalizePriority,
-  normalizeStatus,
+  resolveNodeStatus,
+  stripFencedCodeBlocks,
   pickExtras,
   slugify,
   toFacetMap,
@@ -114,7 +115,7 @@ export const familyTableParser: FormatParser = {
     if (!ctx.relPath.endsWith(".md")) return false;
     const { data, body } = extractFrontmatter(ctx.content);
     if (String(data.type ?? "").toLowerCase() === "family") return true;
-    const lines = body.split("\n");
+    const lines = stripFencedCodeBlocks(body).split("\n");
     if (parseTableRows(lines, 1).length > 0) return true;
     return lines.some((ln) => BULLET_ENTRY_RE.test(ln.trim()));
   },
@@ -146,7 +147,7 @@ export const familyTableParser: FormatParser = {
     const familyAliases = toStringArray(fm.data.aliases);
     const familyMinimums = toStringArray(fm.data.minimums);
     const familyRelated = toStringArray(fm.data.related);
-    const familyStatus = normalizeStatus(fm.data.status);
+    const familyStatus = resolveNodeStatus(fm.data.status, ctx.relPath, diagnostics, "active", familyUid);
 
     nodes.push({
       uid: familyUid,
@@ -176,12 +177,22 @@ export const familyTableParser: FormatParser = {
       extras: pickExtras(fm.data, FAMILY_KNOWN_KEYS),
     });
 
-    const lines = fm.body.split("\n");
+    const lines = stripFencedCodeBlocks(fm.body).split("\n");
     const seenIds = new Set<string>();
 
     for (const row of parseTableRows(lines, fm.bodyStartLine)) {
       const id = (row.cells["id"] ?? row.cells["pattern id"] ?? "").trim();
-      if (!id || seenIds.has(id)) continue;
+      if (!id) continue;
+      if (seenIds.has(id)) {
+        diagnostics.push({
+          code: "DUPLICATE_TABLE_ID",
+          severity: "warning",
+          message: `Duplicate ID "${id}" in family table ${ctx.relPath} (line ${row.line})`,
+          filePath: ctx.relPath,
+          uid: `${domain}:${id}`,
+        });
+        continue;
+      }
       seenIds.add(id);
 
       const rawName = (row.cells["name"] ?? row.cells["pattern"] ?? id).trim();
@@ -207,7 +218,7 @@ export const familyTableParser: FormatParser = {
         kind: normalizeKind(row.cells["kind"] ?? "pattern"),
         priority,
         status: row.cells["status"]
-          ? normalizeStatus(row.cells["status"])
+          ? resolveNodeStatus(row.cells["status"], ctx.relPath, diagnostics, familyStatus, `${domain}:${id}`)
           : familyStatus,
         summary,
         aliases: toStringArray(row.cells["aliases"]),
@@ -236,13 +247,22 @@ export const familyTableParser: FormatParser = {
       if (!match) return;
       const id = match[1] ?? "";
       const rest = (match[2] ?? "").trim();
-      if (!id || seenIds.has(id)) return;
+      if (!id) return;
+      if (seenIds.has(id)) {
+        diagnostics.push({
+          code: "DUPLICATE_TABLE_ID",
+          severity: "warning",
+          message: `Duplicate ID "${id}" in family table ${ctx.relPath} (line ${fm.bodyStartLine + idx})`,
+          filePath: ctx.relPath,
+          uid: `${domain}:${id}`,
+        });
+        return;
+      }
       seenIds.add(id);
 
       const fallbackMatch = rest.match(/\b(F[0-5])\b/);
       const tierMatch = rest.match(/\b(always|situational|niche|core|rare)\b/i);
       const titlePart = (rest.split(";")[0] ?? rest).trim();
-      // Strip trailing inline tier/fallback suffixes so formatter metadata doesn't duplicate them
       const cleanSummary = rest
         .replace(/;\s*(always|situational|niche|core|rare)\b/gi, "")
         .replace(/;\s*F[0-5]\b\.?/g, "")

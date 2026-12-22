@@ -23,6 +23,11 @@ const STOP_WORDS = new Set([
   "have", "has", "had", "not", "but", "into", "when", "then", "else", "use",
   "using", "used", "your", "our", "all", "any", "can", "will", "should",
   "must", "may", "one", "two", "more", "than", "also", "only", "each",
+  "after", "before", "on", "in", "of", "to", "at", "by", "as", "or", "is",
+  "be", "if", "it", "no", "so", "up", "an", "do", "right", "just", "very",
+  "still", "even", "such", "both", "over", "under", "between", "within",
+  "without", "about", "every", "some", "many", "much", "make", "keep",
+  "stay", "need", "want", "see", "old", "new",
 ]);
 
 function walkFiles(dir: string, root: string, out: string[] = []): string[] {
@@ -55,12 +60,25 @@ export function tokenizeText(text: string): string[] {
   return [...new Set(tokens)];
 }
 
+function atomicWriteFile(filePath: string, content: string): void {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`);
+  fs.writeFileSync(tmpPath, content, "utf8");
+  fs.renameSync(tmpPath, filePath);
+}
+
 export function computeSourceHash(
   sourcesDir: string,
   files: string[],
+  overrides: ParserOverride[] = [],
 ): string {
   const hash = crypto.createHash("sha256");
-  hash.update(`schema:${GRAPH_SCHEMA_VERSION}\n`);
+  hash.update(`schema:${GRAPH_SCHEMA_VERSION}\nengine:${ENGINE_VERSION}\n`);
+  const sortedOverrides = [...overrides]
+    .map((o) => `${o.glob}=>${o.parser}`)
+    .sort();
+  hash.update(`overrides:${JSON.stringify(sortedOverrides)}\n`);
   const sorted = [...files].sort();
   for (const abs of sorted) {
     const rel = path.relative(sourcesDir, abs).replace(/\\/g, "/");
@@ -157,9 +175,13 @@ export interface CompileResult {
 export function loadCompiledGraph(indexDir: string): CompiledGraph | null {
   const graphPath = path.join(indexDir, "graph.json");
   if (!fs.existsSync(graphPath)) return null;
-  const raw = JSON.parse(fs.readFileSync(graphPath, "utf8"));
-  const parsed = CompiledGraphSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(graphPath, "utf8"));
+    const parsed = CompiledGraphSchema.safeParse(raw);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 export function compileGraph(options: CompileOptions): CompileResult {
@@ -176,7 +198,7 @@ export function compileGraph(options: CompileOptions): CompileResult {
     });
   }
 
-  const sourceHash = computeSourceHash(sourcesDir, files);
+  const sourceHash = computeSourceHash(sourcesDir, files, overrides);
   const metaPath = path.join(indexDir, "meta.json");
   const graphPath = path.join(indexDir, "graph.json");
 
@@ -185,15 +207,16 @@ export function compileGraph(options: CompileOptions): CompileResult {
       const existingMeta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as GraphMeta;
       if (
         existingMeta.sourceHash === sourceHash &&
-        existingMeta.graphSchemaVersion === GRAPH_SCHEMA_VERSION
+        existingMeta.graphSchemaVersion === GRAPH_SCHEMA_VERSION &&
+        existingMeta.engineVersion === ENGINE_VERSION
       ) {
         const cached = loadCompiledGraph(indexDir);
-        if (cached) {
+        if (cached && cached.meta.sourceHash === sourceHash) {
           return { graph: cached, skipped: true, writtenFiles: [] };
         }
       }
     } catch {
-      // Rebuild cleanly on corrupt cache
+      // Rebuild on corrupt cache metadata
     }
   }
 
@@ -435,13 +458,17 @@ export function compileGraph(options: CompileOptions): CompileResult {
     diagnostics,
   };
 
+  const validated = CompiledGraphSchema.safeParse(graph);
+  if (!validated.success) {
+    throw new Error(`Compiled graph failed schema validation: ${validated.error.message}`);
+  }
+
   const writtenFiles: string[] = [];
   if (write) {
-    fs.mkdirSync(indexDir, { recursive: true });
-    fs.writeFileSync(graphPath, JSON.stringify(graph, null, 2) + "\n", "utf8");
-    fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2) + "\n", "utf8");
+    atomicWriteFile(graphPath, JSON.stringify(validated.data, null, 2) + "\n");
+    atomicWriteFile(metaPath, JSON.stringify(validated.data.meta, null, 2) + "\n");
     writtenFiles.push(graphPath, metaPath);
   }
 
-  return { graph, skipped: false, writtenFiles };
+  return { graph: validated.data, skipped: false, writtenFiles };
 }

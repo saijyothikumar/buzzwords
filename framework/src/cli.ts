@@ -7,13 +7,20 @@ import { formatAuditSkeleton } from "./checklist/formatter.js";
 import { loadConfig } from "./config/loader.js";
 import { checkGeneralizabilityWithDecision } from "./decision/gemini-decision.js";
 import { compileGraph, loadCompiledGraph } from "./graph/compiler.js";
-import { checkGeneralizability, stageHarvestCandidate } from "./harvester/harvester.js";
+import { checkGeneralizability, checkPrivacy, stageHarvestCandidate } from "./harvester/harvester.js";
 import { handleHookEvent } from "./hooks/handlers.js";
 import { matchQuery } from "./matcher/matcher.js";
 import { formatSelection, runSelection } from "./matcher/pipeline.js";
 import { HookEventNameSchema } from "./schemas/config.js";
+import { ENGINE_VERSION } from "./schemas/graph.js";
 import { HarvestCandidateSchema, ProbeSuiteSchema } from "./schemas/hooks.js";
-import { readTelemetrySummary } from "./telemetry/logger.js";
+import {
+  findTraceById,
+  readRecentTraces,
+  readTelemetrySummary,
+  recordFeedback,
+  type FeedbackVerdict,
+} from "./telemetry/logger.js";
 
 function parseArgs(argv: string[]): {
   command: string;
@@ -51,7 +58,7 @@ async function readStdinText(timeoutMs: number): Promise<string> {
     const timer = setTimeout(() => {
       process.stdin.removeAllListeners();
       resolve(Buffer.concat(chunks).toString("utf8"));
-    }, Math.min(timeoutMs, 2000));
+    }, Math.max(100, timeoutMs));
     process.stdin.on("data", (c) => chunks.push(Buffer.from(c)));
     process.stdin.on("end", () => {
       clearTimeout(timer);
@@ -69,6 +76,28 @@ async function main(): Promise<void> {
   const configPath = typeof flags.config === "string" ? flags.config : undefined;
   const asJson = Boolean(flags.json);
   const config = loadConfig(configPath);
+  const isAdvisoryHook = command === "hook" && config.hooks.mode === "advisory";
+
+  try {
+    await runCommand(command, positionals, flags, asJson, config);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    if (isAdvisoryHook) {
+      console.log(JSON.stringify({}));
+      process.exitCode = 0;
+    } else {
+      process.exitCode = 1;
+    }
+  }
+}
+
+async function runCommand(
+  command: string,
+  positionals: string[],
+  flags: Record<string, string | boolean>,
+  asJson: boolean,
+  config: ReturnType<typeof loadConfig>,
+): Promise<void> {
 
   switch (command) {
     case "doctor": {
@@ -76,7 +105,7 @@ async function main(): Promise<void> {
       const adapter = detectHarness(config.harness.adapter);
       const telemetry = readTelemetrySummary(config.resolvedPaths.telemetryFile);
       const report = {
-        engineVersion: "0.1.0",
+        engineVersion: ENGINE_VERSION,
         configPath: config.configPath,
         sourcesDirExists: fs.existsSync(config.resolvedPaths.sourcesDir),
         sourcesDir: config.resolvedPaths.sourcesDir,
@@ -121,13 +150,11 @@ async function main(): Promise<void> {
         process.exitCode = 1;
         return;
       }
-      const graph =
-        loadCompiledGraph(config.resolvedPaths.indexDir) ??
-        compileGraph({
-          sourcesDir: config.resolvedPaths.sourcesDir,
-          indexDir: config.resolvedPaths.indexDir,
-          overrides: config.parsers.overrides,
-        }).graph;
+      const graph = compileGraph({
+        sourcesDir: config.resolvedPaths.sourcesDir,
+        indexDir: config.resolvedPaths.indexDir,
+        overrides: config.parsers.overrides,
+      }).graph;
       const match = await runSelection(graph, query, config);
       if (asJson) {
         console.log(JSON.stringify(match, null, 2));
@@ -140,6 +167,67 @@ async function main(): Promise<void> {
     case "audit": {
       const minimums = positionals;
       console.log(formatAuditSkeleton(minimums));
+      return;
+    }
+
+    case "expand": {
+      const target = positionals[0]?.trim();
+      if (!target) {
+        console.error("Usage: buzzwords expand <uid|id|slug> [--json]");
+        process.exitCode = 1;
+        return;
+      }
+      const graph = compileGraph({
+        sourcesDir: config.resolvedPaths.sourcesDir,
+        indexDir: config.resolvedPaths.indexDir,
+        overrides: config.parsers.overrides,
+      }).graph;
+      const needle = target.toLowerCase();
+      const matches = graph.nodes.filter(
+        (n) =>
+          n.uid.toLowerCase() === needle ||
+          n.id?.toLowerCase() === needle ||
+          n.slug.toLowerCase() === needle,
+      );
+      if (matches.length === 0) {
+        console.error(`No node found for "${target}"`);
+        process.exitCode = 1;
+        return;
+      }
+      const expanded = matches.map((node) => ({
+        node,
+        outgoing: graph.edges.filter((e) => e.from === node.uid),
+        incoming: graph.edges.filter((e) => e.to === node.uid),
+        inactiveWarning:
+          node.status === "active"
+            ? undefined
+            : `Status is "${node.status}" — inspect intentionally; do not auto-inject as active guidance.`,
+      }));
+      if (asJson) {
+        console.log(JSON.stringify(expanded, null, 2));
+        return;
+      }
+      for (const item of expanded) {
+        const n = item.node;
+        const lines = [
+          `### \`${n.uid}\` — ${n.name}`,
+          `- Status: ${n.status} | Priority: ${n.priority}${n.applicability ? ` | Applicability: ${n.applicability}` : ""} | Kind: ${n.kind}`,
+        ];
+        if (item.inactiveWarning) lines.push(`- WARNING: ${item.inactiveWarning}`);
+        if (n.summary) lines.push(`- Summary: ${n.summary}`);
+        if (n.scope) lines.push(`- Scope: ${n.scope}`);
+        if (n.effect) lines.push(`- Effect: ${n.effect}`);
+        if (n.fallback) lines.push(`- Fallback: ${n.fallback}`);
+        if (n.aliases.length > 0) lines.push(`- Aliases: ${n.aliases.join(", ")}`);
+        if (item.outgoing.length > 0) {
+          lines.push(`- Outgoing: ${item.outgoing.map((e) => `${e.type} -> ${e.to}`).join("; ")}`);
+        }
+        if (item.incoming.length > 0) {
+          lines.push(`- Incoming: ${item.incoming.map((e) => `${e.from} -> ${e.type}`).join("; ")}`);
+        }
+        lines.push(`- Source: ${n.filePath}:${n.lineStart}`);
+        console.log(lines.join("\n"));
+      }
       return;
     }
 
@@ -184,12 +272,11 @@ async function main(): Promise<void> {
         ? JSON.parse(rawText)
         : parseYaml(rawText);
 
-      // Privacy order: deterministic secret/path check ALWAYS runs before any external API call.
       if (config.decision.enabled && config.decision.useFor.generalizability) {
         const candidate = HarvestCandidateSchema.parse(rawData);
         const detCheck = config.review.generalizabilityCheck
           ? checkGeneralizability(candidate)
-          : { passed: true, reasons: [] };
+          : checkPrivacy(candidate);
         if (detCheck.passed) {
           const semCheck = await checkGeneralizabilityWithDecision(config.decision, candidate);
           if (semCheck && !semCheck.reusable) {
@@ -234,17 +321,16 @@ async function main(): Promise<void> {
       const suite = ProbeSuiteSchema.parse(
         abs.toLowerCase().endsWith(".json") ? JSON.parse(rawText) : parseYaml(rawText),
       );
-      const graph =
-        loadCompiledGraph(config.resolvedPaths.indexDir) ??
-        compileGraph({
-          sourcesDir: config.resolvedPaths.sourcesDir,
-          indexDir: config.resolvedPaths.indexDir,
-          overrides: config.parsers.overrides,
-        }).graph;
+      const graph = compileGraph({
+        sourcesDir: config.resolvedPaths.sourcesDir,
+        indexDir: config.resolvedPaths.indexDir,
+        overrides: config.parsers.overrides,
+      }).graph;
       const results = suite.cases.map((tc) => {
         const res = matchQuery(graph, tc.prompt, {
           maxItems: config.selection.maxChecklistItems,
           minScore: config.selection.minScore,
+          includeDomains: config.selection.includeDomains,
           excludeDomains: [...config.selection.excludeDomains, ...tc.excludeDomains],
           includeExperimental: config.selection.includeExperimental,
         });
@@ -274,13 +360,80 @@ async function main(): Promise<void> {
       return;
     }
 
+    case "trace": {
+      const limit = Number(typeof flags.limit === "string" ? flags.limit : 20);
+      const id = typeof flags.id === "string" ? flags.id : undefined;
+      const graph = loadCompiledGraph(config.resolvedPaths.indexDir);
+      const currentRev = graph?.meta.sourceHash.slice(0, 12);
+      const nodeByUid = new Map((graph?.nodes ?? []).map((n) => [n.uid, n]));
+
+      if (id) {
+        const found = findTraceById(config.resolvedPaths.telemetryFile, id);
+        if (!found) {
+          console.error(`Trace not found: ${id}`);
+          process.exitCode = 1;
+          return;
+        }
+        const revisionMatches = Boolean(currentRev && found.graphRevision === currentRev);
+        const resolvedRankings = (found.rankings ?? []).map(([uid, rank, score, reason]) => ({
+          uid,
+          rank,
+          score,
+          reason,
+          ...(revisionMatches && nodeByUid.has(uid) ? { name: nodeByUid.get(uid)!.name } : {}),
+        }));
+        console.log(JSON.stringify({ ...found, revisionMatches, resolvedRankings }, null, 2));
+        return;
+      }
+
+      const summary = readTelemetrySummary(config.resolvedPaths.telemetryFile);
+      const recent = readRecentTraces(
+        config.resolvedPaths.telemetryFile,
+        Number.isFinite(limit) && limit > 0 ? limit : 20,
+      );
+      console.log(JSON.stringify({ summary, recent }, null, 2));
+      return;
+    }
+
+    case "feedback": {
+      const traceId = typeof flags.trace === "string" ? flags.trace : "";
+      const uid = typeof flags.uid === "string" ? flags.uid : "";
+      const verdict = typeof flags.verdict === "string" ? flags.verdict : "";
+      const validVerdicts = new Set<FeedbackVerdict>([
+        "useful",
+        "irrelevant",
+        "missing_detail",
+        "contradictory",
+        "applied",
+      ]);
+      if (!traceId || !uid || !validVerdicts.has(verdict as FeedbackVerdict)) {
+        console.error(
+          "Usage: buzzwords feedback --trace <id> --uid <uid> --verdict <useful|irrelevant|missing_detail|contradictory|applied>",
+        );
+        process.exitCode = 1;
+        return;
+      }
+      recordFeedback(config.resolvedPaths.telemetryFile, true, {
+        traceId,
+        uid,
+        verdict: verdict as FeedbackVerdict,
+      });
+      console.log(JSON.stringify({ ok: true, traceId, uid, verdict }));
+      return;
+    }
+
     default:
-      console.error(`Unknown command "${command}". Available: doctor, build, match, audit, hook, harvest, probe`);
+      console.error("Unknown command \"" + command + "\". Available: doctor, build, match, expand, audit, hook, harvest, probe, trace, feedback");
       process.exitCode = 1;
   }
 }
 
 main().catch((err) => {
   console.error(err instanceof Error ? err.message : String(err));
-  process.exitCode = 1;
+  if (process.argv[2] === "hook") {
+    console.log(JSON.stringify({}));
+    process.exitCode = 0;
+  } else {
+    process.exitCode = 1;
+  }
 });

@@ -5,8 +5,8 @@ import {
   normalizeApplicability,
   normalizeKind,
   normalizePriority,
-  normalizeStatus,
   normalizeType,
+  resolveNodeStatus,
   pickExtras,
   slugify,
   toFacetMap,
@@ -52,17 +52,28 @@ function recordToNode(
   rec: Record<string, unknown>,
   ctx: ParserContext,
   fallbackIdx: number,
+  diagnostics: GraphDiagnostic[],
 ): GraphNode {
   const domain = String(rec.domain ?? ctx.domain).trim() || ctx.domain;
   const rawName = String(rec.name ?? rec.slug ?? rec.id ?? `${fileStem(ctx.relPath)}-${fallbackIdx}`).trim();
   const slug = slugify(String(rec.slug ?? rawName));
   const id = typeof rec.id === "string" && rec.id.trim() ? rec.id.trim() : undefined;
+  const uid = `${domain}:${id ?? slug}`;
   const sourceParsed = rec.source
     ? SourceProvenanceSchema.safeParse(rec.source)
     : undefined;
+  if (rec.source && !sourceParsed?.success) {
+    diagnostics.push({
+      code: "INVALID_SOURCE_PROVENANCE",
+      severity: "warning",
+      message: `Invalid source metadata in ${ctx.relPath}`,
+      filePath: ctx.relPath,
+      uid,
+    });
+  }
 
   return {
-    uid: `${domain}:${id ?? slug}`,
+    uid,
     id,
     slug,
     name: rawName,
@@ -72,7 +83,7 @@ function recordToNode(
     kind: normalizeKind(rec.kind ?? "principle"),
     priority: normalizePriority(rec.priority),
     applicability: normalizeApplicability(rec.applicability),
-    status: normalizeStatus(rec.status),
+    status: resolveNodeStatus(rec.status, ctx.relPath, diagnostics, "active", uid),
     summary: String(rec.summary ?? rec.description ?? rawName).trim(),
     aliases: toStringArray(rec.aliases),
     tags: toStringArray(rec.tags),
@@ -136,7 +147,7 @@ export const structuredDataParser: FormatParser = {
       if (Array.isArray(doc)) {
         for (const item of doc) {
           if (item && typeof item === "object" && !Array.isArray(item)) {
-            nodes.push(recordToNode(item as Record<string, unknown>, ctx, idx++));
+            nodes.push(recordToNode(item as Record<string, unknown>, ctx, idx++, diagnostics));
           }
         }
         continue;
@@ -174,11 +185,11 @@ export const structuredDataParser: FormatParser = {
       if (Array.isArray(list)) {
         for (const item of list) {
           if (item && typeof item === "object" && !Array.isArray(item)) {
-            nodes.push(recordToNode(item as Record<string, unknown>, ctx, idx++));
+            nodes.push(recordToNode(item as Record<string, unknown>, ctx, idx++, diagnostics));
           }
         }
       } else if (obj.name || obj.slug || obj.id) {
-        nodes.push(recordToNode(obj, ctx, idx++));
+        nodes.push(recordToNode(obj, ctx, idx++, diagnostics));
       }
     }
 

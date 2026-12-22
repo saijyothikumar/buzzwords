@@ -33,6 +33,15 @@ export function loadConfig(configPath?: string): ResolvedBuzzwordsConfig {
   const indexDir = path.resolve(baseDir, parsed.paths.indexDir);
   const stateDir = path.resolve(baseDir, parsed.paths.stateDir);
 
+  if (sourcesDir === indexDir || sourcesDir === stateDir || indexDir === stateDir) {
+    throw new Error("Config paths.sourcesDir, paths.indexDir, and paths.stateDir must be distinct directories.");
+  }
+  const inc = new Set(parsed.selection.includeDomains.map((d) => d.toLowerCase()));
+  const overlap = parsed.selection.excludeDomains.filter((d) => inc.has(d.toLowerCase()));
+  if (overlap.length > 0) {
+    throw new Error(`Contradictory domain filters in config (both included and excluded): ${overlap.join(", ")}`);
+  }
+
   return {
     ...parsed,
     configPath: targetPath,

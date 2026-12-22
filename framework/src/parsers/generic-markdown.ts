@@ -3,18 +3,15 @@ import {
   extractFrontmatter,
   fileStem,
   firstHeading,
+  resolveNodeStatus,
   slugify,
+  stripFencedCodeBlocks,
   toStringArray,
   type FormatParser,
   type ParsedFileResult,
   type ParserContext,
 } from "./types.js";
 
-/**
- * Lossless fallback parser for arbitrary Markdown files (e.g., third-party
- * SKILL.md docs or unstructured bullet notes). Preserves metadata and raw
- * headings without forcing fake categories; tags items as `experimental`.
- */
 export const genericMarkdownParser: FormatParser = {
   name: "generic-markdown",
 
@@ -27,12 +24,15 @@ export const genericMarkdownParser: FormatParser = {
     const fm = extractFrontmatter(ctx.content);
     const title = String(fm.data.name ?? firstHeading(fm.body) ?? fileStem(ctx.relPath)).trim();
     const slug = slugify(title);
-    const headings = fm.body
+    const uid = `${ctx.domain}:${slug}`;
+    const status = resolveNodeStatus(fm.data.status, ctx.relPath, diagnostics, "experimental", uid);
+    const unfenced = stripFencedCodeBlocks(fm.body);
+    const headings = unfenced
       .split("\n")
       .filter((ln) => /^#{2,3}\s+/.test(ln))
       .map((ln) => ln.replace(/^#{2,3}\s+/, "").trim());
 
-    const bullets = fm.body
+    const bullets = unfenced
       .split("\n")
       .filter((ln) => /^[-*]\s+\S+/.test(ln.trim()))
       .map((ln) => ln.trim().replace(/^[-*]\s+/, ""))
@@ -44,14 +44,14 @@ export const genericMarkdownParser: FormatParser = {
         : bullets[0]?.slice(0, 200) ?? title;
 
     const node: GraphNode = {
-      uid: `${ctx.domain}:${slug}`,
+      uid,
       slug,
       name: title,
       domain: ctx.domain,
       type: fileStem(ctx.relPath).toUpperCase() === "SKILL" ? "entrypoint" : "entry",
       kind: "principle",
       priority: "situational",
-      status: "experimental",
+      status,
       summary,
       aliases: toStringArray(fm.data.aliases),
       tags: toStringArray(fm.data.tags),

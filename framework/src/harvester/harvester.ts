@@ -14,17 +14,25 @@ const POSIX_HOME_PATH_RE = /(?:\/Users\/|\/home\/)[^\s/]+/;
 const SECRET_RE = /(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|api[_-]?key\s*[:=]\s*["']?[A-Za-z0-9_-]{12,})/i;
 const LOCALHOST_RE = /\bhttps?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\b/i;
 
-/**
- * Deterministic pre-filter catching obvious project-specific or sensitive
- * leakage before human or reviewer-agent evaluation.
- */
-export function checkGeneralizability(candidate: HarvestCandidate): LeakCheckResult {
-  const reasons: string[] = [];
-  const combined = `${candidate.name}\n${candidate.summary}\n${candidate.rationale}`;
+function collectCandidateText(candidate: HarvestCandidate): string {
+  return [
+    candidate.name,
+    candidate.slug,
+    candidate.domain,
+    candidate.family ?? "",
+    candidate.summary,
+    candidate.rationale,
+    ...candidate.aliases,
+    ...candidate.tags,
+    candidate.sourceUrl ?? "",
+    candidate.evidenceSessionId ?? "",
+  ].join("\n");
+}
 
-  if (!candidate.generalizable) {
-    reasons.push("marked non-generalizable (situational only)");
-  }
+export function checkPrivacy(candidate: HarvestCandidate): LeakCheckResult {
+  const reasons: string[] = [];
+  const combined = collectCandidateText(candidate);
+
   if (WINDOWS_PATH_RE.test(combined) || POSIX_HOME_PATH_RE.test(combined)) {
     reasons.push("contains machine-specific absolute file path");
   }
@@ -38,11 +46,21 @@ export function checkGeneralizability(candidate: HarvestCandidate): LeakCheckRes
   return { passed: reasons.length === 0, reasons };
 }
 
+export function checkGeneralizability(candidate: HarvestCandidate): LeakCheckResult {
+  const privacy = checkPrivacy(candidate);
+  const reasons = [...privacy.reasons];
+  if (!candidate.generalizable) {
+    reasons.unshift("marked non-generalizable (situational only)");
+  }
+  return { passed: reasons.length === 0, reasons };
+}
+
 export interface StageCandidateOptions {
   parkingDir: string;
   approvalMode: ApprovalMode;
   autoTriggerReviewerAgent: boolean;
   generalizabilityCheck: boolean;
+  allowUpdate?: boolean;
 }
 
 export interface StageCandidateResult {
@@ -52,6 +70,20 @@ export interface StageCandidateResult {
   nextAction: string;
 }
 
+function resolveSafeStagedPath(parkingDir: string, fileName: string): string {
+  fs.mkdirSync(parkingDir, { recursive: true });
+  const baseReal = fs.realpathSync(parkingDir);
+  const candidatePath = path.resolve(baseReal, fileName);
+  const prefix = baseReal.endsWith(path.sep) ? baseReal : `${baseReal}${path.sep}`;
+  if (!candidatePath.startsWith(prefix)) {
+    throw new Error(`Refused unsafe staging path outside parking directory: ${fileName}`);
+  }
+  if (fs.existsSync(candidatePath) && fs.lstatSync(candidatePath).isSymbolicLink()) {
+    throw new Error(`Refused symbolic link target in parking directory: ${fileName}`);
+  }
+  return candidatePath;
+}
+
 export function stageHarvestCandidate(
   rawInput: unknown,
   options: StageCandidateOptions,
@@ -59,7 +91,7 @@ export function stageHarvestCandidate(
   const candidate = HarvestCandidateSchema.parse(rawInput);
   const leakCheck = options.generalizabilityCheck
     ? checkGeneralizability(candidate)
-    : { passed: true, reasons: [] };
+    : checkPrivacy(candidate);
 
   if (!leakCheck.passed) {
     return {
@@ -69,9 +101,8 @@ export function stageHarvestCandidate(
     };
   }
 
-  fs.mkdirSync(options.parkingDir, { recursive: true });
-  const fileName = `${candidate.slug}.yaml`;
-  const stagedPath = path.join(options.parkingDir, fileName);
+  const fileName = `${candidate.domain.toLowerCase()}--${candidate.slug.toLowerCase()}.yaml`;
+  const stagedPath = resolveSafeStagedPath(options.parkingDir, fileName);
 
   const doc = {
     name: candidate.name,
@@ -97,7 +128,21 @@ export function stageHarvestCandidate(
     ...(candidate.sourceUrl ? { source: { url: candidate.sourceUrl } } : {}),
   };
 
-  fs.writeFileSync(stagedPath, stringifyYaml(doc), "utf8");
+  try {
+    fs.writeFileSync(stagedPath, stringifyYaml(doc), {
+      encoding: "utf8",
+      flag: options.allowUpdate ? "w" : "wx",
+    });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+      return {
+        accepted: false,
+        leakCheck,
+        nextAction: `Candidate "${candidate.domain}:${candidate.slug}" already exists at ${stagedPath}. Pass allowUpdate to modify it explicitly.`,
+      };
+    }
+    throw err;
+  }
 
   const parts = [`Staged parked candidate at ${stagedPath}.`];
   if (options.autoTriggerReviewerAgent) {

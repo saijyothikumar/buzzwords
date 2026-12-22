@@ -1,0 +1,126 @@
+name: buzzwords-curated-eval
+description: >
+  Independently labeled retrieval evaluation suite over framework/tests/fixtures/sources.
+  Used across M2-M4 to measure exact-ID recall, domain routing, dormancy, conflict surfacing,
+  parked isolation, paraphrases, and cross-domain coverage without circular grading.
+cases:
+  - id: exact-id-bt02
+    category: exact_id
+    prompt: "Check whether BT-02 is respected on submit button"
+    expectInclude: [motion:BT-02]
+    expectExclude: [backend:experimental-quantum-cache]
+    expectDormant: false
+
+  - id: exact-id-be01
+    category: exact_id
+    prompt: "Verify BE-01 compliance after writes"
+    expectInclude: [backend:BE-01]
+    expectDormant: false
+
+  - id: alias-stale-cache
+    category: alias
+    prompt: "Apply stale cache fix for the profile endpoint"
+    expectInclude: [backend:BE-01]
+    expectDormant: false
+
+  - id: alias-prepared-statements
+    category: alias
+    prompt: "Switch search handler to prepared statements"
+    expectInclude: [security:SEC-01]
+    expectDormant: false
+
+  - id: terminology-button-motion
+    category: exact_term
+    prompt: "Add snappy button press animation with reduced motion fallback"
+    expectInclude: [motion:BT-01, motion:BT-02]
+    expectDormant: false
+
+  - id: conflict-form-validation
+    category: conflict
+    prompt: "Should I validate form fields on blur or on change?"
+    expectInclude: [backend:FV-01, backend:FV-02]
+    expectDormant: false
+
+  - id: required-minimum-motion
+    category: minimum
+    prompt: "Add magnetic cursor pull on hero button"
+    expectInclude: [motion:BT-03]
+    expectMinimums: [BT-01]
+    expectDormant: false
+
+  - id: negative-trigger-sql
+    category: exclusion
+    prompt: "Write a sql migration to update database schema"
+    expectInclude: [security:SEC-01]
+    expectExclude: [motion:BT-01, motion:BT-02, motion:BT-03, motion:BT-04]
+    expectDormant: false
+
+  - id: cross-domain-cache-auth
+    category: multi_domain
+    prompt: "Ensure auth checks fail closed and invalidate cache on role update"
+    expectInclude: [security:SEC-02, backend:BE-01]
+    expectDormant: false
+
+  - id: paraphrase-motion-feel
+    category: paraphrase
+    prompt: "Make clicking the primary action feel tactile and responsive"
+    expectInclude: [motion:BT-02]
+    expectDormant: false
+
+  - id: paraphrase-security-default-deny
+    category: paraphrase
+    prompt: "Block access whenever the identity provider times out"
+    expectInclude: [security:SEC-02]
+    expectDormant: false
+
+  - id: cross-domain-sql-and-motion
+    category: cross_domain_tension
+    prompt: "Add button transition feedback after running sql migration status check"
+    expectInclude: [security:SEC-01]
+    expectDormant: false
+
+  - id: parked-isolation
+    category: parked
+    prompt: "Enable experimental quantum cache"
+    expectExclude: [backend:experimental-quantum-cache]
+
+  - id: dormant-irrelevant
+    category: dormancy
+    prompt: "Recommend a pasta recipe for dinner"
+    expectDormant: true
+    expectExclude: [motion:BT-01, backend:BE-01, security:SEC-01]
+
+  - id: prototype-safety
+    category: safety
+    prompt: "constructor toString valueOf hasOwnProperty __proto__"
+    expectDormant: true
+
+  - id: hard-paraphrase-stale-read
+    category: hard_paraphrase
+    prompt: "Users see old profile data right after saving edits"
+    expectInclude: [backend:BE-01]
+    expectDormant: false
+
+  - id: hard-paraphrase-sqli
+    category: hard_paraphrase
+    prompt: "Concatenated where-clause string could leak rows from the table"
+    expectInclude: [security:SEC-01]
+    expectDormant: false
+
+  - id: hard-paraphrase-vestibular
+    category: hard_paraphrase
+    prompt: "Avoid jarring movement for vestibular-sensitive visitors"
+    expectInclude: [motion:BT-01]
+    expectDormant: false
+
+  - id: hard-cross-domain-sql-plus-button
+    category: cross_domain_tension
+    prompt: "Add button press feedback for the status modal after running sql migration"
+    expectInclude: [security:SEC-01, motion:BT-02]
+    expectDormant: false
+
+  - id: hard-generic-word-collision
+    category: false_positive
+    prompt: "Build a paper form letter for the wedding venue"
+    expectDormant: true
+    expectExclude: [backend:FV-01, backend:FV-02]

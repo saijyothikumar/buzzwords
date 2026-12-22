@@ -105,7 +105,7 @@ describe("compiled graph index & matcher integration", () => {
       };
 
       const startOut = await handleHookEvent({ event: "SessionStart", sessionId: "s1", cwd: tmp, raw: {} }, cfg);
-      expect(startOut.additionalContext).toContain("Buzzwords engine v0.1.0 ready");
+      expect(startOut.additionalContext).toContain("Buzzwords engine v0.2.0 ready");
 
       const promptOut = await handleHookEvent(
         { event: "UserPromptSubmit", sessionId: "s1", cwd: tmp, prompt: "Add button press animation", raw: {} },

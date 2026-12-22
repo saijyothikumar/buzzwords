@@ -69,8 +69,11 @@ export const BuzzwordsConfigSchema = z.object({
     .prefault({}),
   selection: z
     .object({
-      maxChecklistItems: z.number().int().min(1).max(100).default(10),
-      maxInjectedTokens: z.number().int().min(50).max(8000).default(450),
+      maxChecklistItems: z.number().int().min(1).max(200).default(10),
+      maxInjectedTokens: z.number().int().min(50).max(30000).default(450),
+      softOverflowPct: z.number().min(0).max(50).default(15),
+      hardMaxTokens: z.number().int().min(50).max(60000).optional(),
+      detailLevel: z.enum(["compact", "standard", "rich"]).default("standard"),
       minScore: z.number().min(0).default(1),
       includeDomains: z.array(z.string().min(1)).default([]),
       excludeDomains: z.array(z.string().min(1)).default([]),
