@@ -1,0 +1,60 @@
+# Buzzwords Engine — Centralized Settings (`configVersion: 1`)
+# Relative paths resolve from this file's directory (`plugin/`).
+
+configVersion: 1
+
+paths:
+  # Shipped plugin knowledge; must stay inside `plugin/`.
+  sourcesDir: "./sources"
+  # Optional project overlay walked up from cwd (stops at `.git`); set "" to disable.
+  projectSourcesDir: ".buzzwords/sources"
+  # Local dev defaults only; installed hosts write to PLUGIN_DATA / CLAUDE_PLUGIN_DATA.
+  indexDir: "./.state/index"
+  stateDir: "./.state"
+
+harness:
+  adapter: "auto"
+
+hooks:
+  mode: "advisory"
+  timeoutMs: 5000
+  enabledEvents:
+    - SessionStart
+    - UserPromptSubmit
+    - Stop
+
+selection:
+  maxChecklistItems: 10
+  maxInjectedTokens: 450
+  softOverflowPct: 15
+  detailLevel: "standard"
+  minScore: 1
+  includeDomains: []
+  excludeDomains: []
+  includeExperimental: false
+
+parsers:
+  overrides: []
+
+review:
+  autoTriggerHarvester: false
+  autoTriggerReviewerAgent: false
+  approvalMode: "mandatory"
+  generalizabilityCheck: true
+  maxCandidatesPerSession: 5
+
+telemetry:
+  enabled: true
+  logMisses: true
+
+decision:
+  enabled: false
+  model: "gemini-decision-2"
+  apiBaseUrl: "https://generativelanguage.googleapis.com/v1beta"
+  apiKeyEnvVar: "GEMINI_API_KEY"
+  confidenceThreshold: 0.7
+  timeoutMs: 800
+  useFor:
+    routing: true
+    reranking: true
+    generalizability: true

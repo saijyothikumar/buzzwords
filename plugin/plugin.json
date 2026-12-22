@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "buzzwords",
+  "displayName": "Buzzwords",
+  "version": "0.3.0",
+  "description": "Selects compact, budgeted engineering micro-checklists from a compiled knowledge graph and stages reusable session learnings for human-approved review.",
+  "author": {
+    "name": "Sai Jyothi Kumar"
+  },
+  "homepage": "https://github.com/saijyothikumar/buzzwords#readme",
+  "repository": "https://github.com/saijyothikumar/buzzwords",
+  "license": "MIT",
+  "keywords": [
+    "checklist",
+    "engineering",
+    "context",
+    "hooks",
+    "knowledge-graph"
+  ],
+  "extensions": {
+    "io.github.saijyothikumar.buzzwords": {
+      "configFile": "./buzzwords.config.yaml",
+      "graphSchemaVersion": "1.0.0"
+    }
+  }
+}

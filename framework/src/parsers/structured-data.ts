@@ -1,12 +1,14 @@
+import path from "node:path";
 import { parseAllDocuments } from "yaml";
 import { SourceProvenanceSchema, type GraphDiagnostic, type GraphNode } from "../schemas/graph.js";
 import {
+  extractKindFields,
   fileStem,
-  normalizeApplicability,
-  normalizeKind,
-  normalizePriority,
-  normalizeType,
+  resolveNodeApplicability,
+  resolveNodeKind,
+  resolveNodePriority,
   resolveNodeStatus,
+  resolveNodeType,
   pickExtras,
   slugify,
   toFacetMap,
@@ -46,6 +48,20 @@ const KNOWN_KEYS = new Set([
   "depends_on",
   "dependsOn",
   "source",
+  "deprecated",
+  "items",
+  "when",
+  "then",
+  "unless",
+  "if",
+  "else",
+  "problem",
+  "context",
+  "solution",
+  "outcome",
+  "measure",
+  "target",
+  "window",
 ]);
 
 function recordToNode(
@@ -79,12 +95,13 @@ function recordToNode(
     name: rawName,
     domain,
     family: typeof rec.family === "string" ? slugify(rec.family) : fileStem(ctx.relPath),
-    type: normalizeType(rec.type ?? "entry"),
-    kind: normalizeKind(rec.kind ?? "principle"),
-    priority: normalizePriority(rec.priority),
-    applicability: normalizeApplicability(rec.applicability),
-    status: resolveNodeStatus(rec.status, ctx.relPath, diagnostics, "active", uid),
+    type: resolveNodeType(rec.type ?? "entry", ctx.relPath, diagnostics, "entry", uid),
+    kind: resolveNodeKind(rec.kind ?? "principle", ctx.relPath, diagnostics, "principle", uid),
+    priority: resolveNodePriority(rec.priority, ctx.relPath, diagnostics, "situational", uid),
+    applicability: resolveNodeApplicability(rec.applicability, ctx.relPath, diagnostics, uid),
+    status: resolveNodeStatus(rec.status, ctx.relPath, diagnostics, "active", uid, rec.deprecated),
     summary: String(rec.summary ?? rec.description ?? rawName).trim(),
+    ...extractKindFields(rec),
     aliases: toStringArray(rec.aliases),
     tags: toStringArray(rec.tags),
     facets: toFacetMap(rec.facets),
@@ -154,13 +171,14 @@ export const structuredDataParser: FormatParser = {
       }
 
       const obj = doc as Record<string, unknown>;
-      // Domain descriptor YAML (e.g. domain.yaml)
+      const baseName = path.posix.basename(ctx.relPath).toLowerCase();
       if (
-        (ctx.relPath.endsWith("domain.yaml") ||
-          ctx.relPath.endsWith("domain.yml") ||
-          ctx.relPath.endsWith("domain.json")) &&
+        (baseName === "domain.yaml" ||
+          baseName === "domain.yml" ||
+          baseName === "domain.json") &&
         !obj.entries &&
-        !obj.nodes
+        !obj.nodes &&
+        !obj.items
       ) {
         domainMeta = {
           id: String(obj.id ?? obj.domain ?? ctx.domain),

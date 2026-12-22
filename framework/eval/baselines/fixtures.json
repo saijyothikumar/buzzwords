@@ -1,0 +1,286 @@
+{
+  "suite": "buzzwords-curated-eval",
+  "all": {
+    "total": 20,
+    "passed": 17,
+    "passRate": 0.85
+  },
+  "lexical": {
+    "total": 17,
+    "passed": 17,
+    "passRate": 1
+  },
+  "semantic": {
+    "total": 3,
+    "passed": 0,
+    "passRate": 0
+  },
+  "expectedRecall": {
+    "hit": 17,
+    "total": 20,
+    "rate": 0.85
+  },
+  "noise": {
+    "count": 2,
+    "totalReturned": 23,
+    "rate": 0.087
+  },
+  "nicheLeaks": 0,
+  "dormancyAccuracy": {
+    "correct": 3,
+    "total": 3,
+    "rate": 1
+  },
+  "cases": [
+    {
+      "id": "exact-id-bt02",
+      "category": "exact_id",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "motion:BT-02",
+        "motion:BT-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "exact-id-be01",
+      "category": "exact_id",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "backend:BE-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "alias-stale-cache",
+      "category": "alias",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "backend:BE-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "alias-prepared-statements",
+      "category": "alias",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "security:SEC-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "terminology-button-motion",
+      "category": "exact_term",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "motion:BT-01",
+        "motion:BT-02"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "conflict-form-validation",
+      "category": "conflict",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "backend:FV-01",
+        "backend:FV-02",
+        "backend:FV-03"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "required-minimum-motion",
+      "category": "minimum",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "motion:BT-03",
+        "motion:BT-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "negative-trigger-sql",
+      "category": "exclusion",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "backend:BE-01",
+        "security:SEC-01"
+      ],
+      "noiseUids": [
+        "backend:BE-01"
+      ],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "cross-domain-cache-auth",
+      "category": "multi_domain",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "security:SEC-02",
+        "backend:BE-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "paraphrase-motion-feel",
+      "category": "paraphrase",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "motion:BT-02"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "paraphrase-security-default-deny",
+      "category": "paraphrase",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "security:SEC-02"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "cross-domain-sql-and-motion",
+      "category": "cross_domain_tension",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "security:SEC-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "parked-isolation",
+      "category": "parked",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "backend:BE-01"
+      ],
+      "noiseUids": [
+        "backend:BE-01"
+      ],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "dormant-irrelevant",
+      "category": "dormancy",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "prototype-safety",
+      "category": "safety",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "hard-paraphrase-stale-read",
+      "category": "hard_paraphrase",
+      "requires": "semantic",
+      "passed": false,
+      "gotUids": [],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": [
+        "missing:backend:BE-01",
+        "expected_dormant:false"
+      ]
+    },
+    {
+      "id": "hard-paraphrase-sqli",
+      "category": "hard_paraphrase",
+      "requires": "semantic",
+      "passed": false,
+      "gotUids": [],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": [
+        "missing:security:SEC-01",
+        "expected_dormant:false"
+      ]
+    },
+    {
+      "id": "hard-paraphrase-vestibular",
+      "category": "hard_paraphrase",
+      "requires": "semantic",
+      "passed": false,
+      "gotUids": [],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": [
+        "missing:motion:BT-01",
+        "expected_dormant:false"
+      ]
+    },
+    {
+      "id": "hard-cross-domain-sql-plus-button",
+      "category": "cross_domain_tension",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [
+        "security:SEC-01",
+        "motion:BT-02",
+        "motion:BT-01"
+      ],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    },
+    {
+      "id": "hard-generic-word-collision",
+      "category": "false_positive",
+      "requires": "lexical",
+      "passed": true,
+      "gotUids": [],
+      "noiseUids": [],
+      "nicheLeakUids": [],
+      "failures": []
+    }
+  ]
+}

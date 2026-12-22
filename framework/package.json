@@ -1,11 +1,11 @@
 {
   "name": "buzzwords-engine",
-  "version": "0.2.0",
-  "description": "Portable Agent Plugins 1.1 hook engine, heterogeneous parser pipeline, compiled graph index, and budgeted micro-checklist selector for AI coding agents.",
+  "version": "0.3.0",
+  "description": "Portable Agent Plugins 1.1 and Claude Code hook engine, heterogeneous parser pipeline, compiled graph index, and budgeted micro-checklist selector.",
   "type": "module",
   "private": true,
   "bin": {
-    "buzzwords": "./dist/cli.js"
+    "buzzwords": "../plugin/bin/buzzwords.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -15,18 +15,26 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "buzzwords": "node ./dist/cli.js",
-    "doctor": "node ./dist/cli.js doctor",
-    "compile-index": "node ./dist/cli.js build"
-  },
-  "dependencies": {
-    "yaml": "^2.7.0",
-    "zod": "^4.6.7"
+    "bundle": "node scripts/bundle.mjs",
+    "manifests": "node scripts/generate-manifests.mjs --plugin ../plugin --repo-root ..",
+    "release": "npm run build && npm test && npm run bundle && npm run manifests",
+    "release:check": "node scripts/bundle.mjs --check && node scripts/generate-manifests.mjs --plugin ../plugin --repo-root .. --check",
+    "check:hosts": "node scripts/checks/validate-hosts.mjs",
+    "check:install": "node scripts/checks/validate-install.mjs",
+    "eval:fixtures": "node scripts/eval-fixtures.mjs",
+    "bench:latency": "node scripts/bench-latency.mjs",
+    "buzzwords": "node ../plugin/bin/buzzwords.mjs",
+    "doctor": "node ../plugin/bin/buzzwords.mjs doctor",
+    "compile-index": "node ../plugin/bin/buzzwords.mjs build"
   },
   "devDependencies": {
-    "@types/node": "^22.13.0",
-    "typescript": "^5.8.2",
-    "vitest": "^5.1.2"
+    "@types/node": "22.20.8",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   },
   "license": "MIT"
 }

@@ -27,7 +27,9 @@ const STOP_WORDS = new Set([
   "be", "if", "it", "no", "so", "up", "an", "do", "right", "just", "very",
   "still", "even", "such", "both", "over", "under", "between", "within",
   "without", "about", "every", "some", "many", "much", "make", "keep",
-  "stay", "need", "want", "see", "old", "new",
+  "stay", "need", "want", "see", "old", "new", "out", "off", "own", "per",
+  "via", "who", "how", "why", "its", "get", "set", "let", "put", "try",
+  "now", "few", "yet", "nor", "too",
 ]);
 
 function walkFiles(dir: string, root: string, out: string[] = []): string[] {
@@ -53,11 +55,45 @@ function inferDomain(relPath: string): string {
 }
 
 export function tokenizeText(text: string): string[] {
-  const tokens = text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
-  return [...new Set(tokens)];
+  const raw = text.toLowerCase();
+  const out = new Set<string>();
+  const chunks = raw.split(/[^a-z0-9-]+/).filter(Boolean);
+  for (const chunk of chunks) {
+    const clean = chunk.replace(/^-+|-+$/g, "");
+    if (!clean) continue;
+    if (clean.includes("-")) {
+      if (clean.length >= 3 && !STOP_WORDS.has(clean)) out.add(clean);
+      for (const part of clean.split("-")) {
+        if (part.length >= 3 && !STOP_WORDS.has(part)) out.add(part);
+      }
+    } else if (clean.length >= 3 && !STOP_WORDS.has(clean)) {
+      out.add(clean);
+    }
+  }
+  return [...out];
+}
+
+export function computeCheapFingerprint(
+  sourcesDir: string,
+  files: string[],
+  overrides: ParserOverride[] = [],
+): string {
+  const hash = crypto.createHash("sha256");
+  hash.update(`schema:${GRAPH_SCHEMA_VERSION}\nengine:${ENGINE_VERSION}\n`);
+  const sortedOverrides = [...overrides]
+    .map((o) => `${o.glob}=>${o.parser}`)
+    .sort();
+  hash.update(`overrides:${JSON.stringify(sortedOverrides)}\n`);
+  for (const abs of [...files].sort()) {
+    const rel = path.relative(sourcesDir, abs).replace(/\\/g, "/");
+    try {
+      const st = fs.statSync(abs);
+      hash.update(`${rel}|${st.size}|${Math.trunc(st.mtimeMs)}\n`);
+    } catch {
+      hash.update(`${rel}|missing\n`);
+    }
+  }
+  return hash.digest("hex");
 }
 
 function atomicWriteFile(filePath: string, content: string): void {
@@ -129,9 +165,8 @@ function buildInvertedIndex(nodes: GraphNode[]): Record<string, string[]> {
 
   for (const node of nodes) {
     add(node.slug, node.uid);
-    add(node.domain, node.uid);
     if (node.id) add(node.id, node.uid);
-    if (node.family) add(node.family, node.uid);
+    if (node.type === "family" && node.family) add(node.family, node.uid);
     for (const t of tokenizeText(node.name)) add(t, node.uid);
     for (const t of tokenizeText(node.summary)) add(t, node.uid);
     for (const a of node.aliases) {
@@ -142,11 +177,25 @@ function buildInvertedIndex(nodes: GraphNode[]): Record<string, string[]> {
       add(tag, node.uid);
       for (const t of tokenizeText(tag)) add(t, node.uid);
     }
-    for (const [facetKey, vals] of Object.entries(node.facets)) {
-      add(facetKey, node.uid);
-      for (const v of vals) {
-        add(v, node.uid);
-        add(`${facetKey}:${v}`, node.uid);
+    if (node.type === "family") {
+      for (const [facetKey, vals] of Object.entries(node.facets)) {
+        add(facetKey, node.uid);
+        for (const v of vals) {
+          add(v, node.uid);
+          add(`${facetKey}:${v}`, node.uid);
+        }
+      }
+    }
+    for (const item of node.items ?? []) {
+      if (item.id) add(item.id, node.uid);
+      for (const t of tokenizeText(item.check)) add(t, node.uid);
+    }
+    for (const field of [node.when, node.then, node.unless, node.problem, node.context, node.solution, node.outcome, node.measure, node.target]) {
+      if (field) for (const t of tokenizeText(field)) add(t, node.uid);
+    }
+    if (node.branches) {
+      for (const line of [...node.branches.if, ...node.branches.then, ...node.branches.else]) {
+        for (const t of tokenizeText(line)) add(t, node.uid);
       }
     }
   }
@@ -160,10 +209,12 @@ function buildInvertedIndex(nodes: GraphNode[]): Record<string, string[]> {
 
 export interface CompileOptions {
   sourcesDir: string;
+  projectSourcesDir?: string;
   indexDir: string;
   overrides?: ParserOverride[];
   force?: boolean;
   write?: boolean;
+  fastCheck?: boolean;
 }
 
 export interface CompileResult {
@@ -185,9 +236,18 @@ export function loadCompiledGraph(indexDir: string): CompiledGraph | null {
 }
 
 export function compileGraph(options: CompileOptions): CompileResult {
-  const { sourcesDir, indexDir, overrides = [], force = false, write = true } = options;
+  const {
+    sourcesDir,
+    projectSourcesDir,
+    indexDir,
+    overrides = [],
+    force = false,
+    write = true,
+    fastCheck = false,
+  } = options;
   const diagnostics: GraphDiagnostic[] = [];
-  const files = walkFiles(sourcesDir, sourcesDir);
+  const pluginFiles = walkFiles(sourcesDir, sourcesDir);
+  const projectFiles = projectSourcesDir ? walkFiles(projectSourcesDir, projectSourcesDir) : [];
   const sourceExists = fs.existsSync(sourcesDir);
 
   if (!sourceExists) {
@@ -198,37 +258,80 @@ export function compileGraph(options: CompileOptions): CompileResult {
     });
   }
 
-  const sourceHash = computeSourceHash(sourcesDir, files, overrides);
-  const metaPath = path.join(indexDir, "meta.json");
+  const pluginEntries = pluginFiles
+    .map((abs) => ({ abs, relPath: path.relative(sourcesDir, abs).replace(/\\/g, "/"), layer: "plugin" as const }))
+    .sort((a, b) => a.relPath.localeCompare(b.relPath));
+  const projectEntries = projectFiles
+    .map((abs) => ({ abs, relPath: path.relative(projectSourcesDir!, abs).replace(/\\/g, "/"), layer: "project" as const }))
+    .sort((a, b) => a.relPath.localeCompare(b.relPath));
+
+  const projectRelPaths = new Set(projectEntries.map((e) => e.relPath));
+  const orderedEntries: Array<{ abs: string; relPath: string; layer: "plugin" | "project" }> = [];
+  for (const entry of pluginEntries) {
+    if (projectRelPaths.has(entry.relPath)) {
+      diagnostics.push({
+        code: "SHADOWED_BY_PROJECT",
+        severity: "info",
+        message: `Project overlay replaces plugin file: ${entry.relPath}`,
+        filePath: entry.relPath,
+      });
+      continue;
+    }
+    orderedEntries.push(entry);
+  }
+  orderedEntries.push(...projectEntries);
+
+  const baseCheap = computeCheapFingerprint(sourcesDir, pluginFiles, overrides);
+  const cheapFingerprint = projectSourcesDir
+    ? crypto
+        .createHash("sha256")
+        .update(`${baseCheap}\nproject:${computeCheapFingerprint(projectSourcesDir, projectFiles, [])}`)
+        .digest("hex")
+    : baseCheap;
   const graphPath = path.join(indexDir, "graph.json");
 
-  if (!force && fs.existsSync(metaPath) && fs.existsSync(graphPath)) {
-    try {
-      const existingMeta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as GraphMeta;
-      if (
-        existingMeta.sourceHash === sourceHash &&
-        existingMeta.graphSchemaVersion === GRAPH_SCHEMA_VERSION &&
-        existingMeta.engineVersion === ENGINE_VERSION
-      ) {
-        const cached = loadCompiledGraph(indexDir);
-        if (cached && cached.meta.sourceHash === sourceHash) {
-          return { graph: cached, skipped: true, writtenFiles: [] };
-        }
-      }
-    } catch {
-      // Rebuild on corrupt cache metadata
+  if (!force && fastCheck && fs.existsSync(graphPath)) {
+    const cached = loadCompiledGraph(indexDir);
+    if (
+      cached &&
+      cached.meta.cheapFingerprint === cheapFingerprint &&
+      cached.meta.graphSchemaVersion === GRAPH_SCHEMA_VERSION &&
+      cached.meta.engineVersion === ENGINE_VERSION
+    ) {
+      return { graph: cached, skipped: true, writtenFiles: [] };
+    }
+  }
+
+  const baseHash = computeSourceHash(sourcesDir, pluginFiles, overrides);
+  const sourceHash = projectSourcesDir
+    ? crypto
+        .createHash("sha256")
+        .update(`${baseHash}\nproject:${computeSourceHash(projectSourcesDir, projectFiles, [])}`)
+        .digest("hex")
+    : baseHash;
+
+  if (!force && fs.existsSync(graphPath)) {
+    const cached = loadCompiledGraph(indexDir);
+    if (
+      cached &&
+      cached.meta.sourceHash === sourceHash &&
+      cached.meta.graphSchemaVersion === GRAPH_SCHEMA_VERSION &&
+      cached.meta.engineVersion === ENGINE_VERSION
+    ) {
+      return { graph: cached, skipped: true, writtenFiles: [] };
     }
   }
 
   const domainMap = new Map<string, DomainMeta>();
   const nodes: GraphNode[] = [];
   const seenUids = new Set<string>();
+  const uidLayer = new Map<string, "plugin" | "project">();
 
-  for (const abs of files.sort()) {
-    const relPath = path.relative(sourcesDir, abs).replace(/\\/g, "/");
-    const content = fs.readFileSync(abs, "utf8");
+  for (const entry of orderedEntries) {
+    const relPath = entry.relPath;
+    const content = fs.readFileSync(entry.abs, "utf8");
     const domain = inferDomain(relPath);
-    const ctx = { filePath: abs, relPath, domain, content };
+    const ctx = { filePath: entry.abs, relPath, domain, content };
 
     if (!domainMap.has(domain)) {
       domainMap.set(domain, {
@@ -283,16 +386,57 @@ export function compileGraph(options: CompileOptions): CompileResult {
 
     for (const node of parsed.nodes) {
       if (seenUids.has(node.uid)) {
-        diagnostics.push({
-          code: "DUPLICATE_UID",
-          severity: "error",
-          message: `Duplicate node UID "${node.uid}" in ${relPath}`,
-          filePath: relPath,
-          uid: node.uid,
-        });
-        continue;
+        const existingLayer = uidLayer.get(node.uid);
+        if (entry.layer === "project" && existingLayer === "plugin") {
+          const dropIdx = nodes.findIndex((n) => n.uid === node.uid);
+          if (dropIdx >= 0) nodes.splice(dropIdx, 1);
+          seenUids.delete(node.uid);
+          diagnostics.push({
+            code: "SHADOWED_BY_PROJECT",
+            severity: "info",
+            message: `Project overlay replaces plugin node "${node.uid}" from ${relPath}`,
+            filePath: relPath,
+            uid: node.uid,
+          });
+        } else {
+          const existingIdx = nodes.findIndex((n) => n.uid === node.uid);
+          const existing = existingIdx >= 0 ? nodes[existingIdx] : undefined;
+          const canMergeSplit =
+            existing &&
+            ((existing.parser === "family-table" && node.parser !== "family-table") ||
+              (existing.parser !== "family-table" && node.parser === "family-table"));
+          if (canMergeSplit && existing) {
+            const tableNode = existing.parser === "family-table" ? existing : node;
+            const entryNode = existing.parser === "family-table" ? node : existing;
+            const merged: GraphNode = {
+              ...entryNode,
+              family: entryNode.family ?? tableNode.family,
+              fallback: entryNode.fallback ?? tableNode.fallback,
+            };
+            if (tableNode.name !== entryNode.name || tableNode.kind !== entryNode.kind || tableNode.priority !== entryNode.priority) {
+              diagnostics.push({
+                code: "SPLIT_DOMAIN_MISMATCH",
+                severity: "warning",
+                message: `Split-domain mismatch on "${node.uid}" between ${tableNode.filePath} and ${entryNode.filePath}; entry file is canonical.`,
+                filePath: entryNode.filePath,
+                uid: node.uid,
+              });
+            }
+            nodes[existingIdx] = merged;
+            continue;
+          }
+          diagnostics.push({
+            code: "DUPLICATE_UID",
+            severity: "error",
+            message: `Duplicate node UID "${node.uid}" in ${relPath}`,
+            filePath: relPath,
+            uid: node.uid,
+          });
+          continue;
+        }
       }
       seenUids.add(node.uid);
+      uidLayer.set(node.uid, entry.layer);
       nodes.push(node);
 
       // Ensure domain exists even if frontmatter overrode folder domain
@@ -410,10 +554,38 @@ export function compileGraph(options: CompileOptions): CompileResult {
         }
       }
     }
+  }
+
+  const decisionLinks = new Map<string, Set<string>>();
+  for (const node of nodes) {
+    if (node.kind !== "decision") continue;
+    const linked = decisionLinks.get(node.uid) ?? new Set<string>();
+    for (const r of node.related) {
+      const t = resolveTargetUid(r, node, byUid, byIdOrSlug);
+      if (t) linked.add(t);
+    }
+    decisionLinks.set(node.uid, linked);
+  }
+  for (const node of nodes) {
+    for (const r of node.related) {
+      const t = resolveTargetUid(r, node, byUid, byIdOrSlug);
+      if (t && byUid.get(t)?.kind === "decision") {
+        const linked = decisionLinks.get(t) ?? new Set<string>();
+        linked.add(node.uid);
+        decisionLinks.set(t, linked);
+      }
+    }
+  }
+
+  for (const node of nodes) {
     if (node.conflicts.length > 0) {
-      const hasDecision = node.related.some((r) => {
-        const t = resolveTargetUid(r, node, byUid, byIdOrSlug);
-        return t ? byUid.get(t)?.kind === "decision" : false;
+      const hasDecision = node.conflicts.every((cRef) => {
+        const targetUid = resolveTargetUid(cRef, node, byUid, byIdOrSlug);
+        if (!targetUid) return false;
+        for (const linked of decisionLinks.values()) {
+          if (linked.has(node.uid) && linked.has(targetUid)) return true;
+        }
+        return false;
       });
       if (!hasDecision) {
         diagnostics.push({
@@ -438,6 +610,7 @@ export function compileGraph(options: CompileOptions): CompileResult {
     graphSchemaVersion: GRAPH_SCHEMA_VERSION,
     engineVersion: ENGINE_VERSION,
     sourceHash,
+    cheapFingerprint,
     generatedAt: new Date().toISOString(),
     stats: {
       domains: domains.length,
@@ -445,7 +618,7 @@ export function compileGraph(options: CompileOptions): CompileResult {
       edges: sortedEdges.length,
       parked: sortedNodes.filter((n) => n.status === "parked").length,
       diagnostics: diagnostics.length,
-      filesScanned: files.length,
+      filesScanned: orderedEntries.length,
     },
   };
 
@@ -466,8 +639,7 @@ export function compileGraph(options: CompileOptions): CompileResult {
   const writtenFiles: string[] = [];
   if (write) {
     atomicWriteFile(graphPath, JSON.stringify(validated.data, null, 2) + "\n");
-    atomicWriteFile(metaPath, JSON.stringify(validated.data.meta, null, 2) + "\n");
-    writtenFiles.push(graphPath, metaPath);
+    writtenFiles.push(graphPath);
   }
 
   return { graph: validated.data, skipped: false, writtenFiles };

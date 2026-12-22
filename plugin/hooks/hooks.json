@@ -1,0 +1,60 @@
+{
+  "description": "Buzzwords micro-checklist hooks (generated; edit hosts.definition.mjs)",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/bin/buzzwords.mjs",
+              "hook",
+              "--host",
+              "claude-code",
+              "SessionStart"
+            ],
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/bin/buzzwords.mjs",
+              "hook",
+              "--host",
+              "claude-code",
+              "UserPromptSubmit"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/bin/buzzwords.mjs",
+              "hook",
+              "--host",
+              "claude-code",
+              "Stop"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

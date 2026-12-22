@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ParserNameSchema } from "./config.js";
 
 export const GRAPH_SCHEMA_VERSION = "1.0.0";
-export const ENGINE_VERSION = "0.2.0";
+export const ENGINE_VERSION = "0.3.0";
 
 export const NodeTypeSchema = z.enum([
   "entrypoint",
@@ -68,6 +68,18 @@ export const SourceProvenanceSchema = z
   })
   .passthrough();
 
+export const ChecklistItemSchema = z.object({
+  id: z.string().optional(),
+  check: z.string().min(1),
+  severity: z.string().optional(),
+});
+
+export const DecisionBranchesSchema = z.object({
+  if: z.array(z.string()).default([]),
+  then: z.array(z.string()).default([]),
+  else: z.array(z.string()).default([]),
+});
+
 export const GraphNodeSchema = z.object({
   uid: z.string().min(1),
   id: z.string().optional(),
@@ -87,6 +99,18 @@ export const GraphNodeSchema = z.object({
   scope: z.string().optional(),
   effect: z.string().optional(),
   fallback: z.string().optional(),
+  items: z.array(ChecklistItemSchema).optional(),
+  when: z.string().optional(),
+  then: z.string().optional(),
+  unless: z.string().optional(),
+  branches: DecisionBranchesSchema.optional(),
+  problem: z.string().optional(),
+  context: z.string().optional(),
+  solution: z.string().optional(),
+  outcome: z.string().optional(),
+  measure: z.string().optional(),
+  target: z.string().optional(),
+  window: z.string().optional(),
   minimums: z.array(z.string()).default([]),
   related: z.array(z.string()).default([]),
   conflicts: z.array(z.string()).default([]),
@@ -142,6 +166,7 @@ export const GraphMetaSchema = z.object({
   graphSchemaVersion: z.string(),
   engineVersion: z.string(),
   sourceHash: z.string(),
+  cheapFingerprint: z.string().optional(),
   generatedAt: z.string(),
   stats: z.object({
     domains: z.number().int().min(0),

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
-import { detectHarness, formatHookOutput, normalizeHookInput } from "./adapters/harness.js";
 import { formatAuditSkeleton } from "./checklist/formatter.js";
 import { loadConfig } from "./config/loader.js";
+import { resolveCliDataDir, withRuntimePaths } from "./config/runtime-paths.js";
+import { evaluateSuite } from "./eval/runner.js";
 import { checkGeneralizabilityWithDecision } from "./decision/gemini-decision.js";
 import { compileGraph, loadCompiledGraph } from "./graph/compiler.js";
 import { checkGeneralizability, checkPrivacy, stageHarvestCandidate } from "./harvester/harvester.js";
-import { handleHookEvent } from "./hooks/handlers.js";
-import { matchQuery } from "./matcher/matcher.js";
+import { isHostHookInvocation, runHostHookCommand } from "./hosts/hook-command.js";
 import { formatSelection, runSelection } from "./matcher/pipeline.js";
-import { HookEventNameSchema } from "./schemas/config.js";
 import { ENGINE_VERSION } from "./schemas/graph.js";
 import { HarvestCandidateSchema, ProbeSuiteSchema } from "./schemas/hooks.js";
 import {
@@ -22,7 +22,9 @@ import {
   type FeedbackVerdict,
 } from "./telemetry/logger.js";
 
-function parseArgs(argv: string[]): {
+const BOOLEAN_FLAGS = new Set(["json", "force", "check", "strict", "deterministic", "help"]);
+
+export function parseArgs(argv: string[]): {
   command: string;
   positionals: string[];
   flags: Record<string, string | boolean>;
@@ -33,6 +35,15 @@ function parseArgs(argv: string[]): {
     const arg = argv[i] ?? "";
     if (arg.startsWith("--")) {
       const key = arg.slice(2);
+      const eqIdx = key.indexOf("=");
+      if (eqIdx !== -1) {
+        flags[key.slice(0, eqIdx)] = key.slice(eqIdx + 1);
+        continue;
+      }
+      if (BOOLEAN_FLAGS.has(key)) {
+        flags[key] = true;
+        continue;
+      }
       const next = argv[i + 1];
       if (next && !next.startsWith("--")) {
         flags[key] = next;
@@ -51,43 +62,28 @@ function parseArgs(argv: string[]): {
   };
 }
 
-async function readStdinText(timeoutMs: number): Promise<string> {
-  if (process.stdin.isTTY) return "";
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
-    const timer = setTimeout(() => {
-      process.stdin.removeAllListeners();
-      resolve(Buffer.concat(chunks).toString("utf8"));
-    }, Math.max(100, timeoutMs));
-    process.stdin.on("data", (c) => chunks.push(Buffer.from(c)));
-    process.stdin.on("end", () => {
-      clearTimeout(timer);
-      resolve(Buffer.concat(chunks).toString("utf8"));
-    });
-    process.stdin.on("error", () => {
-      clearTimeout(timer);
-      resolve("");
-    });
-  });
-}
-
 async function main(): Promise<void> {
-  const { command, positionals, flags } = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (isHostHookInvocation(argv)) {
+    await runHostHookCommand(argv);
+    return;
+  }
+
+  const { command, positionals, flags } = parseArgs(argv);
   const configPath = typeof flags.config === "string" ? flags.config : undefined;
   const asJson = Boolean(flags.json);
-  const config = loadConfig(configPath);
-  const isAdvisoryHook = command === "hook" && config.hooks.mode === "advisory";
+  const baseConfig = loadConfig(configPath);
+  const isBundled = path.basename(fileURLToPath(import.meta.url)) === "buzzwords.mjs";
+  const config =
+    !configPath && (Boolean(process.env.BUZZWORDS_DATA?.trim()) || isBundled)
+      ? withRuntimePaths(baseConfig, { dataDir: resolveCliDataDir(), projectDir: process.cwd() })
+      : baseConfig;
 
   try {
     await runCommand(command, positionals, flags, asJson, config);
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
-    if (isAdvisoryHook) {
-      console.log(JSON.stringify({}));
-      process.exitCode = 0;
-    } else {
-      process.exitCode = 1;
-    }
+    process.exitCode = 1;
   }
 }
 
@@ -102,17 +98,17 @@ async function runCommand(
   switch (command) {
     case "doctor": {
       const graph = loadCompiledGraph(config.resolvedPaths.indexDir);
-      const adapter = detectHarness(config.harness.adapter);
       const telemetry = readTelemetrySummary(config.resolvedPaths.telemetryFile);
       const report = {
         engineVersion: ENGINE_VERSION,
         configPath: config.configPath,
         sourcesDirExists: fs.existsSync(config.resolvedPaths.sourcesDir),
         sourcesDir: config.resolvedPaths.sourcesDir,
+        projectSourcesDir: config.resolvedPaths.projectSourcesDir ?? null,
         indexDir: config.resolvedPaths.indexDir,
+        stateDir: config.resolvedPaths.stateDir,
         indexPresent: Boolean(graph),
         indexStats: graph?.meta.stats ?? null,
-        detectedAdapter: adapter,
         hookMode: config.hooks.mode,
         approvalMode: config.review.approvalMode,
         decisionEnabled: config.decision.enabled,
@@ -231,34 +227,6 @@ async function runCommand(
       return;
     }
 
-    case "hook": {
-      const eventRaw = positionals[0] ?? "";
-      const eventParsed = HookEventNameSchema.safeParse(eventRaw);
-      if (!eventParsed.success) {
-        console.error(`Unknown hook event: "${eventRaw}"`);
-        process.exitCode = config.hooks.mode === "strict" ? 1 : 0;
-        return;
-      }
-      const stdinText = await readStdinText(config.hooks.timeoutMs);
-      let rawPayload: Record<string, unknown> = {};
-      if (stdinText.trim()) {
-        try {
-          const parsed = JSON.parse(stdinText);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-            rawPayload = parsed as Record<string, unknown>;
-          }
-        } catch {
-          rawPayload = {};
-        }
-      }
-      const adapter = detectHarness(config.harness.adapter, process.env, rawPayload);
-      const input = normalizeHookInput(eventParsed.data, rawPayload);
-      const output = await handleHookEvent(input, config);
-      const wire = formatHookOutput(adapter, eventParsed.data, output);
-      console.log(JSON.stringify(wire));
-      return;
-    }
-
     case "harvest": {
       const inputPath = positionals[0];
       if (!inputPath) {
@@ -309,10 +277,53 @@ async function runCommand(
       return;
     }
 
+    case "lint": {
+      const graph = compileGraph({
+        sourcesDir: config.resolvedPaths.sourcesDir,
+        indexDir: config.resolvedPaths.indexDir,
+        overrides: config.parsers.overrides,
+      }).graph;
+      const issues = [...graph.diagnostics];
+      for (const node of graph.nodes) {
+        if (!node.summary?.trim() && node.type === "entry") {
+          issues.push({
+            code: "MISSING_SUMMARY",
+            severity: "error",
+            message: `Entry "${node.uid}" is missing a summary.`,
+            filePath: node.filePath,
+            uid: node.uid,
+          });
+        }
+        if (node.applicability === "exception" && node.related.length === 0 && node.dependsOn.length === 0) {
+          issues.push({
+            code: "ORPHAN_EXCEPTION",
+            severity: "warning",
+            message: `Exception "${node.uid}" should link the rule it overrides.`,
+            filePath: node.filePath,
+            uid: node.uid,
+          });
+        }
+        if (node.type === "family" && node.tags.includes("interactive") && node.minimums.length === 0) {
+          issues.push({
+            code: "MISSING_MINIMUMS",
+            severity: "warning",
+            message: `Interactive family "${node.uid}" declares no minimums.`,
+            filePath: node.filePath,
+            uid: node.uid,
+          });
+        }
+      }
+      const errors = issues.filter((d) => d.severity === "error");
+      console.log(JSON.stringify({ ok: errors.length === 0, errors: errors.length, issues }, null, 2));
+      if (errors.length > 0) process.exitCode = 1;
+      return;
+    }
+
+    case "eval":
     case "probe": {
       const probeFile = positionals[0];
       if (!probeFile) {
-        console.error("Usage: buzzwords probe <probes.yaml|probes.json>");
+        console.error(`Usage: buzzwords ${command} <suite.yaml|suite.json> [--json]`);
         process.exitCode = 1;
         return;
       }
@@ -326,37 +337,17 @@ async function runCommand(
         indexDir: config.resolvedPaths.indexDir,
         overrides: config.parsers.overrides,
       }).graph;
-      const results = suite.cases.map((tc) => {
-        const res = matchQuery(graph, tc.prompt, {
-          maxItems: config.selection.maxChecklistItems,
-          minScore: config.selection.minScore,
-          includeDomains: config.selection.includeDomains,
-          excludeDomains: [...config.selection.excludeDomains, ...tc.excludeDomains],
-          includeExperimental: config.selection.includeExperimental,
-        });
-        const gotIds = res.matches.map((m) => m.node.id ?? m.node.slug);
-        const failures: string[] = [];
-        for (const inc of tc.expectInclude) {
-          if (!gotIds.includes(inc)) failures.push(`missing expected "${inc}"`);
-        }
-        for (const exc of tc.expectExclude) {
-          if (gotIds.includes(exc)) failures.push(`unexpected "${exc}"`);
-        }
-        if (tc.expectDormant !== undefined && res.dormant !== tc.expectDormant) {
-          failures.push(`expected dormant=${tc.expectDormant}, got ${res.dormant}`);
-        }
-        if (tc.expectDomains) {
-          for (const dom of tc.expectDomains) {
-            if (!res.coveredDomains.includes(dom)) {
-              failures.push(`missing expected domain "${dom}"`);
-            }
-          }
-        }
-        return { name: tc.name, type: tc.type, passed: failures.length === 0, failures, gotIds };
+      const report = evaluateSuite(graph, suite, {
+        maxItems: config.selection.maxChecklistItems,
+        minScore: config.selection.minScore,
+        includeDomains: config.selection.includeDomains,
+        excludeDomains: config.selection.excludeDomains,
+        includeExperimental: config.selection.includeExperimental,
       });
-      const failed = results.filter((r) => !r.passed).length;
-      console.log(JSON.stringify({ suite: suite.name, passed: results.length - failed, failed, results }, null, 2));
-      if (failed > 0) process.exitCode = 1;
+      console.log(JSON.stringify(report, null, 2));
+      if (command === "probe" && report.all.passed < report.all.total) {
+        process.exitCode = 1;
+      }
       return;
     }
 
@@ -423,17 +414,18 @@ async function runCommand(
     }
 
     default:
-      console.error("Unknown command \"" + command + "\". Available: doctor, build, match, expand, audit, hook, harvest, probe, trace, feedback");
+      console.error("Unknown command \"" + command + "\". Available: doctor, build, lint, match, expand, audit, harvest, eval, probe, trace, feedback");
       process.exitCode = 1;
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  if (process.argv[2] === "hook") {
-    console.log(JSON.stringify({}));
-    process.exitCode = 0;
-  } else {
+const isDirectRun =
+  process.argv[1] !== undefined &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
     process.exitCode = 1;
-  }
-});
+  });
+}

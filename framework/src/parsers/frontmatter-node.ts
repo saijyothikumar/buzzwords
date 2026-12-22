@@ -1,13 +1,14 @@
 import { SourceProvenanceSchema, type GraphDiagnostic, type GraphNode } from "../schemas/graph.js";
 import {
   extractFrontmatter,
+  extractKindFields,
   fileStem,
   firstHeading,
-  normalizeApplicability,
-  normalizeKind,
-  normalizePriority,
-  normalizeType,
+  resolveNodeApplicability,
+  resolveNodeKind,
+  resolveNodePriority,
   resolveNodeStatus,
+  resolveNodeType,
   pickExtras,
   slugify,
   toFacetMap,
@@ -47,6 +48,20 @@ const KNOWN_KEYS = new Set([
   "depends_on",
   "dependsOn",
   "source",
+  "deprecated",
+  "items",
+  "when",
+  "then",
+  "unless",
+  "if",
+  "else",
+  "problem",
+  "context",
+  "solution",
+  "outcome",
+  "measure",
+  "target",
+  "window",
   "triggers",
   "negative_triggers",
   "negativeTriggers",
@@ -65,10 +80,21 @@ function deriveSummary(
     return data.description.trim();
   }
   if (typeof data.when === "string" && typeof data.then === "string") {
-    return `When ${data.when.trim()} -> ${data.then.trim()}`;
+    const base = `When ${data.when.trim()} -> ${data.then.trim()}`;
+    return typeof data.unless === "string" && data.unless.trim()
+      ? `${base} (unless ${data.unless.trim()})`
+      : base;
   }
   if (typeof data.problem === "string" && typeof data.solution === "string") {
     return `${data.problem.trim()} -> ${data.solution.trim()}`;
+  }
+  if (typeof data.measure === "string" && data.measure.trim()) {
+    return typeof data.target === "string" && data.target.trim()
+      ? `${data.measure.trim()} (target: ${data.target.trim()})`
+      : data.measure.trim();
+  }
+  if (Array.isArray(data.if) && Array.isArray(data.then)) {
+    return `If ${String(data.if[0] ?? "").trim()} -> ${String(data.then[0] ?? "").trim()}`;
   }
   if (Array.isArray(data.items) && data.items.length > 0) {
     return `Checklist (${data.items.length} items)`;
@@ -108,8 +134,12 @@ export const frontmatterNodeParser: FormatParser = {
     const name = String(d.name ?? firstHeading(fm.body) ?? slug).trim();
     const id = typeof d.id === "string" && d.id.trim() ? d.id.trim() : undefined;
     const uid = `${domain}:${id ?? slug}`;
-    const type = normalizeType(d.type ?? "entry");
-    const status = resolveNodeStatus(d.status, ctx.relPath, diagnostics, "active", uid);
+    const type = resolveNodeType(d.type ?? "entry", ctx.relPath, diagnostics, "entry", uid);
+    const kind = resolveNodeKind(d.kind ?? "principle", ctx.relPath, diagnostics, "principle", uid);
+    const priority = resolveNodePriority(d.priority, ctx.relPath, diagnostics, "situational", uid);
+    const applicability = resolveNodeApplicability(d.applicability, ctx.relPath, diagnostics, uid);
+    const status = resolveNodeStatus(d.status, ctx.relPath, diagnostics, "active", uid, d.deprecated);
+    const kindFields = extractKindFields(d);
 
     const sourceParsed = d.source
       ? SourceProvenanceSchema.safeParse(d.source)
@@ -132,11 +162,12 @@ export const frontmatterNodeParser: FormatParser = {
       domain,
       family: typeof d.family === "string" ? slugify(d.family) : undefined,
       type,
-      kind: normalizeKind(d.kind ?? "principle"),
-      priority: normalizePriority(d.priority),
-      applicability: normalizeApplicability(d.applicability),
+      kind,
+      priority,
+      applicability,
       status,
       summary: deriveSummary(d, fm.body, name),
+      ...kindFields,
       aliases: toStringArray(d.aliases),
       tags: toStringArray(d.tags),
       facets: toFacetMap(d.facets),

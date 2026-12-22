@@ -94,13 +94,14 @@ export function sanitizeReasonCode(rawReason: string | undefined): string {
 function trimLogToLimit(filePath: string, maxBytes: number): void {
   const stat = fs.statSync(filePath);
   if (stat.size <= maxBytes) return;
+  const targetBytes = Math.max(0, Math.floor(maxBytes * 0.5));
   const lines = fs.readFileSync(filePath, "utf8").split("\n").filter(Boolean);
   let keptBytes = 0;
   const kept: string[] = [];
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i]!;
     const bytes = Buffer.byteLength(line, "utf8") + 1;
-    if (kept.length > 0 && keptBytes + bytes > maxBytes) break;
+    if (kept.length > 0 && keptBytes + bytes > targetBytes) break;
     kept.push(line);
     keptBytes += bytes;
   }

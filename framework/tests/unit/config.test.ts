@@ -11,17 +11,21 @@ describe("config loader & schema", () => {
     expect(parsed.review.approvalMode).toBe("mandatory");
     expect(parsed.harness.adapter).toBe("auto");
     expect(parsed.hooks.enabledEvents).toContain("UserPromptSubmit");
+    expect(parsed.hooks.enabledEvents).not.toContain("PreToolUse");
+    expect(parsed.paths.projectSourcesDir).toBe(".buzzwords/sources");
   });
 
   it("rejects unsupported configVersion", () => {
     expect(() => BuzzwordsConfigSchema.parse({ configVersion: 99 })).toThrow();
   });
 
-  it("loads repository framework/buzzwords.config.yaml cleanly", () => {
-    const cfg = loadConfig(path.resolve("buzzwords.config.yaml"));
+  it("loads ../plugin/buzzwords.config.yaml with all local paths inside plugin/", () => {
+    const pluginRoot = path.resolve("../plugin");
+    const cfg = loadConfig(path.join(pluginRoot, "buzzwords.config.yaml"));
     expect(cfg.configVersion).toBe(1);
-    expect(cfg.resolvedPaths.sourcesDir).toMatch(/sources$/);
-    expect(cfg.resolvedPaths.indexDir).toMatch(/index$/);
+    expect(cfg.resolvedPaths.sourcesDir.startsWith(pluginRoot)).toBe(true);
+    expect(cfg.resolvedPaths.indexDir.startsWith(pluginRoot)).toBe(true);
+    expect(cfg.resolvedPaths.stateDir.startsWith(pluginRoot)).toBe(true);
     expect(cfg.resolvedPaths.parkingDir).toContain("parking");
   });
 });

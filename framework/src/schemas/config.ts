@@ -42,9 +42,13 @@ export const BuzzwordsConfigSchema = z.object({
   configVersion: z.literal(1),
   paths: z
     .object({
-      sourcesDir: z.string().min(1).default("../sources"),
-      indexDir: z.string().min(1).default("../index"),
-      stateDir: z.string().min(1).default(".state"),
+      // Relative to config file; shipped plugin sources must stay inside `plugin/`.
+      sourcesDir: z.string().min(1).default("./sources"),
+      // Optional project overlay walked up from cwd (stops at `.git`); "" disables.
+      projectSourcesDir: z.string().default(".buzzwords/sources"),
+      // Local dev defaults only; installed hosts write to PLUGIN_DATA / CLAUDE_PLUGIN_DATA.
+      indexDir: z.string().min(1).default("./.state/index"),
+      stateDir: z.string().min(1).default("./.state"),
     })
     .prefault({}),
   harness: z
@@ -58,13 +62,7 @@ export const BuzzwordsConfigSchema = z.object({
       timeoutMs: z.number().int().min(100).max(60000).default(5000),
       enabledEvents: z
         .array(HookEventNameSchema)
-        .default([
-          "SessionStart",
-          "UserPromptSubmit",
-          "PreToolUse",
-          "PostToolUse",
-          "Stop",
-        ]),
+        .default(["SessionStart", "UserPromptSubmit", "Stop"]),
     })
     .prefault({}),
   selection: z
@@ -79,6 +77,10 @@ export const BuzzwordsConfigSchema = z.object({
       excludeDomains: z.array(z.string().min(1)).default([]),
       includeExperimental: z.boolean().default(false),
     })
+    .refine(
+      (s) => s.hardMaxTokens === undefined || s.hardMaxTokens >= s.maxInjectedTokens,
+      "hardMaxTokens must be >= maxInjectedTokens",
+    )
     .prefault({}),
   parsers: z
     .object({
@@ -129,6 +131,7 @@ export interface ResolvedBuzzwordsConfig extends BuzzwordsConfig {
   baseDir: string;
   resolvedPaths: {
     sourcesDir: string;
+    projectSourcesDir?: string;
     indexDir: string;
     stateDir: string;
     parkingDir: string;

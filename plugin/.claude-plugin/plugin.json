@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "buzzwords",
+  "version": "0.3.0",
+  "description": "Selects compact, budgeted engineering micro-checklists from a compiled knowledge graph and stages reusable session learnings for human-approved review.",
+  "author": {
+    "name": "Sai Jyothi Kumar"
+  },
+  "homepage": "https://github.com/saijyothikumar/buzzwords#readme",
+  "repository": "https://github.com/saijyothikumar/buzzwords",
+  "license": "MIT",
+  "keywords": [
+    "checklist",
+    "engineering",
+    "context",
+    "hooks",
+    "knowledge-graph"
+  ]
+}

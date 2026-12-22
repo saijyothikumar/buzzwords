@@ -8,10 +8,20 @@ import {
 } from "../schemas/config.js";
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
-export const DEFAULT_CONFIG_PATH = path.resolve(
-  MODULE_DIR,
-  "../../buzzwords.config.yaml",
-);
+
+function resolveDefaultConfigPath(): string {
+  let dir = MODULE_DIR;
+  for (let i = 0; i <= 4; i++) {
+    const candidate = path.join(dir, "buzzwords.config.yaml");
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(MODULE_DIR, "../../buzzwords.config.yaml");
+}
+
+export const DEFAULT_CONFIG_PATH = resolveDefaultConfigPath();
 
 export function loadConfig(configPath?: string): ResolvedBuzzwordsConfig {
   const envPath = process.env.BUZZWORDS_CONFIG;

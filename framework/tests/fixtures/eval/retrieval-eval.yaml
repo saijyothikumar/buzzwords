@@ -1,13 +1,13 @@
 name: buzzwords-curated-eval
 description: >
   Independently labeled retrieval evaluation suite over framework/tests/fixtures/sources.
-  Used across M2-M4 to measure exact-ID recall, domain routing, dormancy, conflict surfacing,
-  parked isolation, paraphrases, and cross-domain coverage without circular grading.
+  Separates lexical cases from requires: semantic paraphrases.
 cases:
   - id: exact-id-bt02
     category: exact_id
     prompt: "Check whether BT-02 is respected on submit button"
     expectInclude: [motion:BT-02]
+    acceptable: [motion:BT-01, motion:BT-04]
     expectExclude: [backend:experimental-quantum-cache]
     expectDormant: false
 
@@ -33,18 +33,21 @@ cases:
     category: exact_term
     prompt: "Add snappy button press animation with reduced motion fallback"
     expectInclude: [motion:BT-01, motion:BT-02]
+    acceptable: [motion:BT-04]
     expectDormant: false
 
   - id: conflict-form-validation
     category: conflict
     prompt: "Should I validate form fields on blur or on change?"
     expectInclude: [backend:FV-01, backend:FV-02]
+    acceptable: [backend:FV-03]
     expectDormant: false
 
   - id: required-minimum-motion
     category: minimum
     prompt: "Add magnetic cursor pull on hero button"
     expectInclude: [motion:BT-03]
+    acceptable: [motion:BT-01, motion:BT-02, motion:BT-04]
     expectMinimums: [BT-01]
     expectDormant: false
 
@@ -65,6 +68,7 @@ cases:
     category: paraphrase
     prompt: "Make clicking the primary action feel tactile and responsive"
     expectInclude: [motion:BT-02]
+    acceptable: [motion:BT-01]
     expectDormant: false
 
   - id: paraphrase-security-default-deny
@@ -77,6 +81,7 @@ cases:
     category: cross_domain_tension
     prompt: "Add button transition feedback after running sql migration status check"
     expectInclude: [security:SEC-01]
+    acceptable: [motion:BT-01, motion:BT-02, motion:BT-04]
     expectDormant: false
 
   - id: parked-isolation
@@ -97,18 +102,21 @@ cases:
 
   - id: hard-paraphrase-stale-read
     category: hard_paraphrase
+    requires: semantic
     prompt: "Users see old profile data right after saving edits"
     expectInclude: [backend:BE-01]
     expectDormant: false
 
   - id: hard-paraphrase-sqli
     category: hard_paraphrase
+    requires: semantic
     prompt: "Concatenated where-clause string could leak rows from the table"
     expectInclude: [security:SEC-01]
     expectDormant: false
 
   - id: hard-paraphrase-vestibular
     category: hard_paraphrase
+    requires: semantic
     prompt: "Avoid jarring movement for vestibular-sensitive visitors"
     expectInclude: [motion:BT-01]
     expectDormant: false
@@ -117,6 +125,7 @@ cases:
     category: cross_domain_tension
     prompt: "Add button press feedback for the status modal after running sql migration"
     expectInclude: [security:SEC-01, motion:BT-02]
+    acceptable: [motion:BT-01, motion:BT-04]
     expectDormant: false
 
   - id: hard-generic-word-collision

@@ -1,7 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
 import { formatMicroChecklistDetailed } from "../checklist/formatter.js";
-import { compileGraph } from "../graph/compiler.js";
+import { compileGraph, loadCompiledGraph } from "../graph/compiler.js";
 import { buildStopHarvestDirective } from "../harvester/harvester.js";
 import { runSelectionWithTrace } from "../matcher/pipeline.js";
 import type { ResolvedBuzzwordsConfig } from "../schemas/config.js";
@@ -11,70 +9,14 @@ import type {
 } from "../schemas/hooks.js";
 import { hashSessionId, recordTelemetry } from "../telemetry/logger.js";
 
-const MAX_TRACKED_SESSIONS = 20;
-
-interface ActiveChecklistState {
-  updatedAt: string;
-  projectDir: string;
-  uids: string[];
-  minimums: string[];
-}
-
-function getFreshGraph(config: ResolvedBuzzwordsConfig) {
+function getFreshGraph(config: ResolvedBuzzwordsConfig, fastCheck = false) {
   return compileGraph({
     sourcesDir: config.resolvedPaths.sourcesDir,
+    projectSourcesDir: config.resolvedPaths.projectSourcesDir,
     indexDir: config.resolvedPaths.indexDir,
     overrides: config.parsers.overrides,
+    fastCheck,
   }).graph;
-}
-
-function updateActiveChecklist(
-  filePath: string,
-  sessionId: string,
-  projectDir: string,
-  uids: string[],
-  minimums: string[],
-): void {
-  try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    let sessions: Record<string, ActiveChecklistState> = {};
-    if (fs.existsSync(filePath)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as {
-          sessions?: Record<string, ActiveChecklistState>;
-        };
-        if (parsed && typeof parsed.sessions === "object" && parsed.sessions) {
-          sessions = parsed.sessions;
-        }
-      } catch {
-        sessions = {};
-      }
-    }
-
-    const key = `${projectDir}::${sessionId}`;
-    if (uids.length === 0) {
-      delete sessions[key];
-    } else {
-      sessions[key] = {
-        updatedAt: new Date().toISOString(),
-        projectDir,
-        uids,
-        minimums,
-      };
-    }
-
-    const trimmed = Object.entries(sessions)
-      .sort(([, a], [, b]) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, MAX_TRACKED_SESSIONS);
-
-    fs.writeFileSync(
-      filePath,
-      JSON.stringify({ sessions: Object.fromEntries(trimmed) }, null, 2) + "\n",
-      "utf8",
-    );
-  } catch {
-    // Best-effort state write
-  }
 }
 
 export async function handleHookEvent(
@@ -87,21 +29,17 @@ export async function handleHookEvent(
 
   switch (input.event) {
     case "SessionStart": {
-      const result = compileGraph({
-        sourcesDir: config.resolvedPaths.sourcesDir,
-        indexDir: config.resolvedPaths.indexDir,
-        overrides: config.parsers.overrides,
-      });
-      const { stats } = result.graph.meta;
+      const result = getFreshGraph(config, false);
+      const { stats } = result.meta;
       return {
-        additionalContext: `Buzzwords engine v${result.graph.meta.engineVersion} ready (${stats.domains} domain(s), ${stats.nodes} node(s), ${stats.parked} parked).`,
+        additionalContext: `Buzzwords engine v${result.meta.engineVersion} ready (${stats.domains} domain(s), ${stats.nodes} node(s), ${stats.parked} parked).`,
       };
     }
 
     case "UserPromptSubmit": {
       const prompt = input.prompt?.trim() ?? "";
       if (!prompt) return {};
-      const graph = getFreshGraph(config);
+      const graph = loadCompiledGraph(config.resolvedPaths.indexDir) ?? getFreshGraph(config, true);
       const { match, trace } = await runSelectionWithTrace(graph, prompt, config);
 
       const formatted = match.dormant
@@ -142,14 +80,6 @@ export async function handleHookEvent(
           hookEvent: input.event,
         });
       }
-
-      updateActiveChecklist(
-        config.resolvedPaths.activeChecklistFile,
-        input.sessionId,
-        input.cwd,
-        formatted?.emittedUids ?? [],
-        match.requiredMinimums,
-      );
 
       if (!formatted || formatted.emittedUids.length === 0) return {};
       return { additionalContext: formatted.text };

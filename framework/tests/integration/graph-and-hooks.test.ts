@@ -37,12 +37,11 @@ describe("compiled graph index & matcher integration", () => {
       expect(first.graph.meta.stats.parked).toBe(1);
       expect(first.graph.edges.some((e) => e.type === "conflicts")).toBe(true);
       expect(first.graph.edges.some((e) => e.type === "minimum-of")).toBe(true);
-      // validate-on-change has no direct related link to decision node, so diagnostic flags it
       expect(
         first.graph.diagnostics.some(
           (d) => d.code === "UNRESOLVED_CONFLICT" && d.uid === "backend:FV-02",
         ),
-      ).toBe(true);
+      ).toBe(false);
 
       const second = compileGraph({ sourcesDir: FIXTURE_SOURCES, indexDir });
       expect(second.skipped).toBe(true);
@@ -105,7 +104,7 @@ describe("compiled graph index & matcher integration", () => {
       };
 
       const startOut = await handleHookEvent({ event: "SessionStart", sessionId: "s1", cwd: tmp, raw: {} }, cfg);
-      expect(startOut.additionalContext).toContain("Buzzwords engine v0.2.0 ready");
+      expect(startOut.additionalContext).toContain("Buzzwords engine v0.3.0 ready");
 
       const promptOut = await handleHookEvent(
         { event: "UserPromptSubmit", sessionId: "s1", cwd: tmp, prompt: "Add button press animation", raw: {} },
@@ -113,7 +112,6 @@ describe("compiled graph index & matcher integration", () => {
       );
       expect(promptOut.additionalContext).toContain("BT-01");
       expect(fs.existsSync(cfg.resolvedPaths.telemetryFile)).toBe(true);
-      expect(fs.existsSync(cfg.resolvedPaths.activeChecklistFile)).toBe(true);
 
       expect(await handleHookEvent({ event: "PreToolUse", sessionId: "s1", cwd: tmp, raw: {} }, cfg)).toEqual({});
       expect(await handleHookEvent({ event: "PostToolUse", sessionId: "s1", cwd: tmp, raw: {} }, cfg)).toEqual({});

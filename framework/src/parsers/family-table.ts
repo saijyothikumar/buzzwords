@@ -3,9 +3,9 @@ import {
   extractFrontmatter,
   fileStem,
   firstHeading,
-  normalizeApplicability,
-  normalizeKind,
-  normalizePriority,
+  resolveNodeApplicability,
+  resolveNodeKind,
+  resolveNodePriority,
   resolveNodeStatus,
   stripFencedCodeBlocks,
   pickExtras,
@@ -114,7 +114,9 @@ export const familyTableParser: FormatParser = {
   canParse(ctx: ParserContext): boolean {
     if (!ctx.relPath.endsWith(".md")) return false;
     const { data, body } = extractFrontmatter(ctx.content);
-    if (String(data.type ?? "").toLowerCase() === "family") return true;
+    const explicitType = data.type !== undefined ? String(data.type).trim().toLowerCase() : "";
+    if (explicitType && explicitType !== "family") return false;
+    if (explicitType === "family") return true;
     const lines = stripFencedCodeBlocks(body).split("\n");
     if (parseTableRows(lines, 1).length > 0) return true;
     return lines.some((ln) => BULLET_ENTRY_RE.test(ln.trim()));
@@ -147,7 +149,7 @@ export const familyTableParser: FormatParser = {
     const familyAliases = toStringArray(fm.data.aliases);
     const familyMinimums = toStringArray(fm.data.minimums);
     const familyRelated = toStringArray(fm.data.related);
-    const familyStatus = resolveNodeStatus(fm.data.status, ctx.relPath, diagnostics, "active", familyUid);
+    const familyStatus = resolveNodeStatus(fm.data.status, ctx.relPath, diagnostics, "active", familyUid, fm.data.deprecated);
 
     nodes.push({
       uid: familyUid,
@@ -156,9 +158,9 @@ export const familyTableParser: FormatParser = {
       domain,
       family: familySlug,
       type: "family",
-      kind: fm.data.kind ? normalizeKind(fm.data.kind) : "checklist",
-      priority: normalizePriority(fm.data.priority ?? "always"),
-      applicability: normalizeApplicability(fm.data.applicability),
+      kind: fm.data.kind ? resolveNodeKind(fm.data.kind, ctx.relPath, diagnostics, "checklist", familyUid) : "checklist",
+      priority: resolveNodePriority(fm.data.priority ?? "always", ctx.relPath, diagnostics, "always", familyUid),
+      applicability: resolveNodeApplicability(fm.data.applicability, ctx.relPath, diagnostics, familyUid),
       status: familyStatus,
       summary: String(fm.data.summary ?? fm.data.description ?? "").trim(),
       aliases: familyAliases,
@@ -203,8 +205,12 @@ export const familyTableParser: FormatParser = {
         rawName
       ).trim();
       const slug = slugify(rawName === id ? id : rawName);
-      const priority = normalizePriority(
+      const priority = resolveNodePriority(
         row.cells["priority"] ?? row.cells["tier"] ?? fm.data.priority,
+        ctx.relPath,
+        diagnostics,
+        "situational",
+        `${domain}:${id}`,
       );
 
       nodes.push({
@@ -215,15 +221,15 @@ export const familyTableParser: FormatParser = {
         domain,
         family: familySlug,
         type: "entry",
-        kind: normalizeKind(row.cells["kind"] ?? "pattern"),
+        kind: resolveNodeKind(row.cells["kind"] ?? "pattern", ctx.relPath, diagnostics, "pattern", `${domain}:${id}`),
         priority,
         status: row.cells["status"]
           ? resolveNodeStatus(row.cells["status"], ctx.relPath, diagnostics, familyStatus, `${domain}:${id}`)
           : familyStatus,
         summary,
         aliases: toStringArray(row.cells["aliases"]),
-        tags: [...new Set([...familyTags, ...toStringArray(row.cells["tags"])])],
-        facets: familyFacets,
+        tags: toStringArray(row.cells["tags"]),
+        facets: {},
         scope: row.cells["scope"] || undefined,
         effect: row.cells["effect"] || undefined,
         fallback: row.cells["fallback"] || undefined,
@@ -278,12 +284,12 @@ export const familyTableParser: FormatParser = {
         family: familySlug,
         type: "entry",
         kind: "pattern",
-        priority: normalizePriority(tierMatch?.[1] ?? fm.data.priority),
+        priority: resolveNodePriority(tierMatch?.[1] ?? fm.data.priority, ctx.relPath, diagnostics, "situational", `${domain}:${id}`),
         status: familyStatus,
         summary: cleanSummary || titlePart || id,
         aliases: [],
-        tags: familyTags,
-        facets: familyFacets,
+        tags: [],
+        facets: {},
         fallback: fallbackMatch?.[1],
         minimums: [],
         related: [],

@@ -169,6 +169,150 @@ export function normalizeType(
   }
 }
 
+const VALID_TYPES = new Set([
+  "entrypoint",
+  "index",
+  "family",
+  "entry",
+  "constraint",
+  "guide",
+  "router",
+  "meta",
+]);
+
+const VALID_KINDS = new Set([
+  "principle",
+  "pattern",
+  "antipattern",
+  "checklist",
+  "rule",
+  "decision",
+  "case",
+  "metric",
+]);
+
+const VALID_APPLICABILITY = new Set([
+  "mandatory",
+  "recommended",
+  "optional",
+  "conditional",
+  "exception",
+]);
+
+export function resolveNodeType(
+  raw: unknown,
+  relPath: string,
+  diagnostics: GraphDiagnostic[],
+  defaultType: GraphNode["type"] = "entry",
+  uid?: string,
+): GraphNode["type"] {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return defaultType;
+  const s = String(raw).trim().toLowerCase();
+  if (VALID_TYPES.has(s)) return s as GraphNode["type"];
+  diagnostics.push({
+    code: "INVALID_TYPE",
+    severity: "warning",
+    message: `Invalid type "${String(raw)}" in ${relPath}; defaulting to "${defaultType}".`,
+    filePath: relPath,
+    ...(uid ? { uid } : {}),
+  });
+  return defaultType;
+}
+
+export function resolveNodeKind(
+  raw: unknown,
+  relPath: string,
+  diagnostics: GraphDiagnostic[],
+  defaultKind: GraphNode["kind"] = "pattern",
+  uid?: string,
+): GraphNode["kind"] {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return defaultKind;
+  const s = String(raw).trim().toLowerCase();
+  if (VALID_KINDS.has(s)) return s as GraphNode["kind"];
+  diagnostics.push({
+    code: "INVALID_KIND",
+    severity: "warning",
+    message: `Invalid kind "${String(raw)}" in ${relPath}; defaulting to "${defaultKind}".`,
+    filePath: relPath,
+    ...(uid ? { uid } : {}),
+  });
+  return defaultKind;
+}
+
+export function resolveNodePriority(
+  raw: unknown,
+  relPath: string,
+  diagnostics: GraphDiagnostic[],
+  defaultPriority: GraphNode["priority"] = "situational",
+  uid?: string,
+): GraphNode["priority"] {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return defaultPriority;
+  const s = String(raw).trim().toLowerCase();
+  if (s === "a" || s === "always" || s === "core" || s === "high") return "always";
+  if (s === "s" || s === "situational" || s === "medium") return "situational";
+  if (s === "n" || s === "niche" || s === "rare" || s === "low") return "niche";
+  diagnostics.push({
+    code: "INVALID_PRIORITY",
+    severity: "warning",
+    message: `Invalid priority "${String(raw)}" in ${relPath}; defaulting to "${defaultPriority}".`,
+    filePath: relPath,
+    ...(uid ? { uid } : {}),
+  });
+  return defaultPriority;
+}
+
+export function resolveNodeApplicability(
+  raw: unknown,
+  relPath: string,
+  diagnostics: GraphDiagnostic[],
+  uid?: string,
+): GraphNode["applicability"] {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return undefined;
+  const s = String(raw).trim().toLowerCase();
+  if (VALID_APPLICABILITY.has(s)) return s as GraphNode["applicability"];
+  diagnostics.push({
+    code: "INVALID_APPLICABILITY",
+    severity: "warning",
+    message: `Invalid applicability "${String(raw)}" in ${relPath}; ignoring.`,
+    filePath: relPath,
+    ...(uid ? { uid } : {}),
+  });
+  return undefined;
+}
+
+export function extractKindFields(data: Record<string, unknown>): Partial<GraphNode> {
+  const out: Partial<GraphNode> = {};
+  if (Array.isArray(data.items)) {
+    const items = data.items
+      .filter((it): it is Record<string, unknown> => Boolean(it && typeof it === "object" && !Array.isArray(it)))
+      .map((it) => ({
+        ...(typeof it.id === "string" && it.id.trim() ? { id: it.id.trim() } : {}),
+        check: String(it.check ?? it.name ?? "").trim(),
+        ...(typeof it.severity === "string" && it.severity.trim() ? { severity: it.severity.trim() } : {}),
+      }))
+      .filter((it) => it.check.length > 0);
+    if (items.length > 0) out.items = items;
+  }
+  if (typeof data.when === "string" && data.when.trim()) out.when = data.when.trim();
+  if (typeof data.then === "string" && data.then.trim()) out.then = data.then.trim();
+  if (typeof data.unless === "string" && data.unless.trim()) out.unless = data.unless.trim();
+  if (Array.isArray(data.if) || Array.isArray(data.then) || Array.isArray(data.else)) {
+    out.branches = {
+      if: toStringArray(data.if),
+      then: toStringArray(data.then),
+      else: toStringArray(data.else),
+    };
+  }
+  if (typeof data.problem === "string" && data.problem.trim()) out.problem = data.problem.trim();
+  if (typeof data.context === "string" && data.context.trim()) out.context = data.context.trim();
+  if (typeof data.solution === "string" && data.solution.trim()) out.solution = data.solution.trim();
+  if (typeof data.outcome === "string" && data.outcome.trim()) out.outcome = data.outcome.trim();
+  if (typeof data.measure === "string" && data.measure.trim()) out.measure = data.measure.trim();
+  if (typeof data.target === "string" && data.target.trim()) out.target = data.target.trim();
+  if (typeof data.window === "string" && data.window.trim()) out.window = data.window.trim();
+  return out;
+}
+
 export function isParkedPath(relPath: string): boolean {
   const normalized = relPath.replace(/\\/g, "/").toLowerCase();
   return /(?:^|\/)parking(?:\/|$)/.test(normalized);
@@ -188,8 +332,10 @@ export function resolveNodeStatus(
   diagnostics: GraphDiagnostic[],
   defaultStatus: "active" | "experimental" | "parked" | "deprecated" = "active",
   uid?: string,
+  deprecatedFlag?: unknown,
 ): "active" | "experimental" | "parked" | "deprecated" {
   const parked = isParkedPath(relPath);
+  if (deprecatedFlag === true) return parked ? "parked" : "deprecated";
   if (rawStatus === undefined || rawStatus === null || String(rawStatus).trim() === "") {
     return parked ? "parked" : defaultStatus;
   }

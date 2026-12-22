@@ -3,49 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  detectHarness,
-  formatHookOutput,
-  normalizeHookInput,
-} from "../../src/adapters/harness.js";
-import {
   checkGeneralizability,
   stageHarvestCandidate,
 } from "../../src/harvester/harvester.js";
 import { estimateTokens, formatMicroChecklist } from "../../src/checklist/formatter.js";
-
-describe("harness adapters", () => {
-  it("detects Claude Code via env and emits camelCase hookSpecificOutput", () => {
-    const adapter = detectHarness("auto", { CLAUDE_PLUGIN_ROOT: "/tmp/p" });
-    expect(adapter).toBe("claude-code");
-    const wire = formatHookOutput(adapter, "UserPromptSubmit", {
-      additionalContext: "hello",
-    });
-    expect(wire).toEqual({
-      hookSpecificOutput: {
-        hookEventName: "UserPromptSubmit",
-        additionalContext: "hello",
-      },
-    });
-  });
-
-  it("defaults to Agent Plugins 1.1 flat additional_context", () => {
-    const adapter = detectHarness("auto", {});
-    expect(adapter).toBe("agent-plugins-1.1");
-    const wire = formatHookOutput(adapter, "UserPromptSubmit", {
-      additionalContext: "hello",
-    });
-    expect(wire).toEqual({ additional_context: "hello" });
-  });
-
-  it("normalizes snake_case and camelCase hook inputs", () => {
-    const input = normalizeHookInput("UserPromptSubmit", {
-      session_id: "s-1",
-      user_prompt: "build cache",
-    });
-    expect(input.sessionId).toBe("s-1");
-    expect(input.prompt).toBe("build cache");
-  });
-});
 
 describe("harvester generalizability filter & staging", () => {
   it("rejects machine-specific paths and potential secrets", () => {

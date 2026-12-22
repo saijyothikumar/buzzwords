@@ -55,7 +55,7 @@ function makeGraph(nodes: GraphNode[], domainNegativeTriggers: string[] = []): C
   return {
     meta: {
       graphSchemaVersion: "1.0.0",
-      engineVersion: "0.2.0",
+      engineVersion: "0.3.0",
       sourceHash: "test",
       generatedAt: new Date().toISOString(),
       stats: {

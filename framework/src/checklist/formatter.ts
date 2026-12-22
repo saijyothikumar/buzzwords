@@ -56,6 +56,22 @@ function formatEntryBlock(m: ScoredMatch, detailLevel: DetailLevel): string {
       `- [ ] \`${idLabel}\` **${m.node.name}** (${metaParts.join("; ")})`,
       `  - ${summary}`,
     ];
+    if (m.node.unless) lines.push(`  - unless: ${m.node.unless}`);
+    if (m.node.items && m.node.items.length > 0) {
+      for (const it of m.node.items) {
+        lines.push(`  - item${it.id ? ` \`${it.id}\`` : ""}: ${it.check}${it.severity ? ` (${it.severity})` : ""}`);
+      }
+    }
+    if (m.node.branches) {
+      if (m.node.branches.if.length > 0) lines.push(`  - if: ${m.node.branches.if.join("; ")}`);
+      if (m.node.branches.then.length > 0) lines.push(`  - then: ${m.node.branches.then.join("; ")}`);
+      if (m.node.branches.else.length > 0) lines.push(`  - else: ${m.node.branches.else.join("; ")}`);
+    }
+    if (m.node.problem) lines.push(`  - problem: ${m.node.problem}`);
+    if (m.node.context) lines.push(`  - context: ${m.node.context}`);
+    if (m.node.solution) lines.push(`  - solution: ${m.node.solution}`);
+    if (m.node.outcome) lines.push(`  - outcome: ${m.node.outcome}`);
+    if (m.node.measure) lines.push(`  - measure: ${m.node.measure}${m.node.target ? ` (target: ${m.node.target})` : ""}${m.node.window ? ` [${m.node.window}]` : ""}`);
     if (m.node.scope) lines.push(`  - scope: ${m.node.scope}`);
     if (m.node.effect) lines.push(`  - effect: ${m.node.effect}`);
     for (const hint of edgeHints) {
@@ -102,9 +118,6 @@ export function formatMicroChecklistDetailed(
     "### Buzzwords Micro-Checklist",
     `- Covered domains: ${result.coveredDomains.join(", ")}`,
   ];
-  if (result.missingCategories.length > 0) {
-    headerLines.push(`- Missing/uncovered terms: ${result.missingCategories.join(", ")}`);
-  }
   if (result.requiredMinimums.length > 0) {
     headerLines.push(`- Family minimums: ${result.requiredMinimums.join(", ")}`);
   }
@@ -159,12 +172,20 @@ export function formatMicroChecklistDetailed(
 
   const rawText = [...headerLines, ...itemLines, ...footerLines].join("\n");
   const text = estimateTokens(rawText) > hardCeiling ? fitToTokenBudget(rawText, hardCeiling) : rawText;
+  const finalEmittedUids =
+    text === rawText
+      ? emittedUids
+      : emittedUids.filter((uid) => {
+          const match = candidates.find((c) => c.node.uid === uid);
+          const idLabel = match?.node.id ?? match?.node.slug ?? uid;
+          return text.includes(`- [ ] \`${idLabel}\``);
+        });
 
   return {
     text,
-    emittedUids,
+    emittedUids: finalEmittedUids,
     estimatedTokens: estimateTokens(text),
-    omittedCount: Math.max(0, candidates.length - emittedUids.length),
+    omittedCount: Math.max(0, candidates.length - finalEmittedUids.length),
   };
 }
 

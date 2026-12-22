@@ -55,6 +55,16 @@ function matchesBoundaryPhrase(queryLower: string, phrase: string): boolean {
   return new RegExp(`(?:^|[^a-z0-9_-])${escaped}(?:$|[^a-z0-9_-])`).test(queryLower);
 }
 
+function matchesNamePhrase(queryLower: string, name: string): boolean {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) return false;
+  if (matchesBoundaryPhrase(queryLower, normalized)) return true;
+  if (normalized.includes("-")) {
+    return matchesBoundaryPhrase(queryLower, normalized.replace(/-+/g, " "));
+  }
+  return false;
+}
+
 function lookupIndex(index: Record<string, string[]>, key: string): string[] {
   if (!Object.hasOwn(index, key)) return [];
   const val = index[key];
@@ -93,7 +103,7 @@ export function matchQuery(
       excluded.push({ domain: dom.id, reason: "in excludeDomains" });
       continue;
     }
-    const negHit = dom.negativeTriggers.find((nt) => matchesPhrase(queryLower, nt));
+    const negHit = dom.negativeTriggers.find((nt) => matchesBoundaryPhrase(queryLower, nt));
     if (negHit) {
       softNegativeDomains.set(dom.id, negHit);
     }
@@ -147,10 +157,10 @@ export function matchQuery(
   for (const dom of graph.domains) {
     if (!activeDomains.has(dom.id)) continue;
     for (const trigger of dom.triggers) {
-      if (trigger.length >= 3 && matchesPhrase(queryLower, trigger)) {
-        for (const uid of lookupIndex(graph.invertedIndex, dom.id.toLowerCase())) {
-          if (candidateScores.has(uid)) {
-            bump(uid, 0.5, `domain-trigger:${trigger}`, "trigger");
+      if (trigger.length >= 3 && matchesBoundaryPhrase(queryLower, trigger)) {
+        for (const node of graph.nodes) {
+          if (node.domain === dom.id && candidateScores.has(node.uid)) {
+            bump(node.uid, 0.5, `domain-trigger:${trigger}`, "trigger");
           }
         }
       }
@@ -169,37 +179,41 @@ export function matchQuery(
 
   const scored: ScoredMatch[] = [];
   const domainsWithSurvivingMatch = new Set<string>();
+  const evidenceMeta = new Map<string, { tokenHits: number; hasExact: boolean; evidenceScore: number }>();
 
   for (const [uid, hit] of candidateScores.entries()) {
     const node = nodeByUid.get(uid);
     if (!node || !isEligibleNode(node)) continue;
 
-    let total = hit.score;
+    let evidenceScore = hit.score;
     let hasExact = hit.hasExactEvidence;
-    if (matchesPhrase(queryLower, node.name)) {
-      total += 2.5;
+    if (matchesNamePhrase(queryLower, node.name)) {
+      evidenceScore += 2.5;
       hit.reasons.add(`exact-name:${node.name}`);
       hasExact = true;
     }
 
+    if (node.priority === "niche" && !hasExact) continue;
+
     if (softNegativeDomains.has(node.domain)) {
       if (!hasExact && hit.tokenHits < 2) continue;
-      total -= 1.0;
+      evidenceScore -= 1.0;
     }
 
-    total += PRIORITY_BONUS[node.priority];
+    if (evidenceScore < minScore) continue;
+
+    let total = evidenceScore + PRIORITY_BONUS[node.priority];
     if (node.applicability) {
       total += APPLICABILITY_BONUS[node.applicability] ?? 0;
     }
 
-    if (total >= minScore) {
-      scored.push({
-        node,
-        score: Number(total.toFixed(2)),
-        reasons: [...hit.reasons],
-      });
-      domainsWithSurvivingMatch.add(node.domain);
-    }
+    scored.push({
+      node,
+      score: Number(total.toFixed(2)),
+      reasons: [...hit.reasons],
+    });
+    evidenceMeta.set(node.uid, { tokenHits: hit.tokenHits, hasExact, evidenceScore });
+    domainsWithSurvivingMatch.add(node.domain);
   }
 
   for (const [domId, negHit] of softNegativeDomains.entries()) {
@@ -213,14 +227,14 @@ export function matchQuery(
   );
   const scoredUids = new Set(scored.map((s) => s.node.uid));
   const promotedMinimums: ScoredMatch[] = [];
-  const minimumsSet = new Set<string>();
 
   for (const m of scored) {
     if (!m.node.family) continue;
+    const ev = evidenceMeta.get(m.node.uid);
+    if (!ev || (!ev.hasExact && ev.tokenHits < 2 && ev.evidenceScore < 1.5)) continue;
     const fam = familyNodes.get(`${m.node.domain}:${m.node.family}`);
     if (!fam) continue;
     for (const minRef of fam.minimums) {
-      minimumsSet.add(minRef);
       const minNode =
         nodeByUid.get(`${m.node.domain}:${minRef}`) ??
         graph.nodes.find((n) => n.domain === m.node.domain && (n.id === minRef || n.slug === minRef));

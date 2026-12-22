@@ -57,20 +57,26 @@ export const HarvestCandidateSchema = z.object({
 export type HarvestCandidate = z.infer<typeof HarvestCandidateSchema>;
 
 export const ProbeCaseSchema = z.object({
-  name: z.string().min(1),
+  id: z.string().min(1).optional(),
+  name: z.string().min(1).optional(),
+  category: z.string().min(1).optional(),
   prompt: z.string().min(1),
-  type: z.enum(["positive", "overlap", "gate-rejection", "dormancy"]),
+  type: z.enum(["positive", "overlap", "gate-rejection", "dormancy"]).optional(),
+  requires: z.enum(["lexical", "semantic"]).default("lexical"),
   expectInclude: z.array(z.string()).default([]),
   expectExclude: z.array(z.string()).default([]),
+  acceptable: z.array(z.string()).default([]),
+  expectMinimums: z.array(z.string()).default([]),
   expectDomains: z.array(z.string()).optional(),
   expectDormant: z.boolean().optional(),
   excludeDomains: z.array(z.string()).default([]),
-});
+}).refine((c) => Boolean(c.id || c.name), "Each case requires an id or name");
 
 export type ProbeCase = z.infer<typeof ProbeCaseSchema>;
 
 export const ProbeSuiteSchema = z.object({
   name: z.string().min(1),
+  description: z.string().optional(),
   cases: z.array(ProbeCaseSchema).min(1),
 });
 

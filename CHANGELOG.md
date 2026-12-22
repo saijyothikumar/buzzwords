@@ -2,6 +2,24 @@
 
 All notable changes to Buzzwords are documented in this file.
 
+## [0.3.0] - 2026-12-22
+
+### Packaging & Dual-Host Architecture
+- Created self-contained top-level `plugin/` folder (no `package.json`, `node_modules`, `src/`, `tests/`, or `dist/`), bundled into a single deterministic ESM file `plugin/bin/buzzwords.mjs` via exact-pinned `esbuild`.
+- Added single-source manifest generation (`framework/scripts/hosts.definition.mjs` reading version from `framework/package.json`) producing all 5 host files for **Agent Plugins 1.1.0** and **Claude Code** (including root `.claude-plugin/marketplace.json`).
+- Replaced auto-detecting `adapters/harness.ts` and legacy `hook <Event>` path with explicit `--host` wire layer (`src/hosts/{wire,run-hook,hook-command}.ts`): emits `""` on no-op/errors (never `{}`), enforces `Stop` continuation loop guard, atomically claims once-per-session harvest directives, and prunes markers >30 days on `SessionStart`.
+- Added project knowledge overlay (`.buzzwords/sources/`, stopping at `.git`) layered over shipped `plugin/sources/` with `SHADOWED_BY_PROJECT` diagnostics and unchanged un-overlayed `sourceHash`.
+- Isolated all runtime writes to `PLUGIN_DATA` / `CLAUDE_PLUGIN_DATA` (hooks) or `BUZZWORDS_DATA` / per-user state dir (bundled CLI), proving zero writes inside installed plugin folders.
+- Vendored 5 offline JSON schemas and added `check:hosts` (`validate-hosts.mjs`), `check:install` (`validate-install.mjs`), and `release:check` to GitHub Actions CI.
+- Added root `.gitattributes` enforcing LF endings on generated `plugin/**` and `.claude-plugin/**` files; moved runtime deps to exact-pinned `devDependencies`.
+
+### Compiler, Retrieval & Performance
+- Added unified `eval` runner (`buzzwords eval`), `tests/conformance/` spec tests (6/6 passing), `schema.yaml` parity test, and 2,000-entry latency benchmark (`scripts/bench-latency.mjs`).
+- Added strict closed-list diagnostics (`INVALID_TYPE`, `INVALID_KIND`, `INVALID_PRIORITY`, `INVALID_APPLICABILITY`), `deprecated: true` mapping, exact `domain.yaml|yml|json` basename detection, explicit `type:` parser precedence, §3.6 per-kind fields (indexed & rich-rendered, `unless` in rule summaries), §19.3 bidirectional `kind: decision` conflict resolution, §20 split-domain merging, and `buzzwords lint`.
+- Tightened retrieval: evidence-only `minScore`, removed domain-name node tokens & child facet copying, exact-match gate for `niche` entries, word-boundary triggers/negative triggers, hyphen-aware min-length-3 tokens + expanded `STOP_WORDS`, conditional family-minimum promotion, removed noisy `Missing/uncovered terms` from injected text, enforced `hardMaxTokens >= maxInjectedTokens`, and computed `emittedUids` after final truncation.
+  - Curated eval gauges: lexical **`17/17 (100%)`**, noise **`8.7%`**, niche leaks **`0`**, dormancy **`3/3 (100%)`**.
+- Cut `UserPromptSubmit` latency (2,000 entries) from `p50 1,306.89 ms` → **`60.20 ms`** by loading prebuilt `graph.json` directly on prompt submission; dropped unused `meta.json` and `active-checklist.json`; trimmed telemetry logs to 50% on overflow; fixed `parseArgs` boolean flag handling (`match --json add button`).
+
 ## [0.2.0] - 2026-12-22
 
 ### Security & Reliability
