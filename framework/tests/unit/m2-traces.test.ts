@@ -36,7 +36,6 @@ function makeConfig(tmp: string, sourcesDir = FIXTURE_SOURCES, extra: Record<str
       stateDir: path.join(tmp, ".state"),
       parkingDir: path.join(tmp, ".state", "parking"),
       telemetryFile: path.join(tmp, ".state", "telemetry.jsonl"),
-      activeChecklistFile: path.join(tmp, ".state", "active-checklist.json"),
     },
   };
 }

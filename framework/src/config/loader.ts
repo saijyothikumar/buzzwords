@@ -62,7 +62,6 @@ export function loadConfig(configPath?: string): ResolvedBuzzwordsConfig {
       stateDir,
       parkingDir: path.join(stateDir, "parking"),
       telemetryFile: path.join(stateDir, "telemetry.jsonl"),
-      activeChecklistFile: path.join(stateDir, "active-checklist.json"),
     },
   };
 }

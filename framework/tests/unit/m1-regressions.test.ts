@@ -55,7 +55,7 @@ function makeGraph(nodes: GraphNode[], domainNegativeTriggers: string[] = []): C
   return {
     meta: {
       graphSchemaVersion: "1.0.0",
-      engineVersion: "0.3.0",
+      engineVersion: "0.4.0",
       sourceHash: "test",
       generatedAt: new Date().toISOString(),
       stats: {
@@ -104,7 +104,6 @@ function makeResolvedConfig(tmp: string, sourcesDir: string, extra: Record<strin
       stateDir: path.join(tmp, ".state"),
       parkingDir: path.join(tmp, ".state", "parking"),
       telemetryFile: path.join(tmp, ".state", "telemetry.jsonl"),
-      activeChecklistFile: path.join(tmp, ".state", "active-checklist.json"),
     },
   };
 }

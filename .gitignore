@@ -6,6 +6,7 @@ framework/dist/
 index/
 framework/.state/
 plugin/.state/
+plugin-antigravity/.state/
 
 # Local env / secrets / OS junk
 .env

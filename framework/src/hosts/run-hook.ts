@@ -81,14 +81,18 @@ export async function runHook(
     if (stdinText.trim()) {
       raw = JSON.parse(stdinText);
     }
-    const parsed = parseHookInput(event, raw);
+    const parsed = parseHookInput(event, raw, host);
     if (event === "Stop" && parsed.continuationActive) {
+      return "";
+    }
+    if (event === "PreInvocation" && parsed.invocationNum !== undefined && parsed.invocationNum !== 0) {
       return "";
     }
 
     const runtimeCfg = withRuntimePaths(config, {
       dataDir: hostDataDir(host, env),
       projectDir: parsed.hasExplicitCwd ? parsed.cwd : undefined,
+      workspaceRoot: parsed.workspaceRoot,
     });
 
     if (event === "SessionStart") {
@@ -99,9 +103,10 @@ export async function runHook(
       }
     }
 
+    const handlerEvent = event === "PreInvocation" ? "UserPromptSubmit" : event;
     const out = await handleHookEvent(
       {
-        event,
+        event: handlerEvent,
         sessionId: parsed.sessionId,
         cwd: parsed.cwd,
         prompt: parsed.prompt,

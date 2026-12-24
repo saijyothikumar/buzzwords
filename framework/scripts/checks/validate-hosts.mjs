@@ -191,6 +191,37 @@ try {
     check(`claude-code live ${ev} (expectEmpty=${expectEmpty})`, r.status === 0 && valid, `status=${r.status} out=${out.slice(0, 80)}`);
   }
 
+  const agyDir = path.join(repoRoot, "plugin-antigravity");
+  const agyManifest = readJson(path.join(agyDir, "plugin.json"));
+  const agyHooks = readJson(path.join(agyDir, "hooks.json"));
+  check("antigravity plugin.json has name", agyManifest.name === "buzzwords");
+  check("antigravity hooks.json uses named-hook buzzwords map", Boolean(agyHooks.buzzwords?.PreInvocation && agyHooks.buzzwords?.SessionStart && agyHooks.buzzwords?.Stop));
+  const agyEnv = cleanEnv({ BUZZWORDS_CONFIG: demoCfg, PLUGIN_DATA: path.join(workDir, "agy-data") });
+  fs.mkdirSync(agyEnv.PLUGIN_DATA, { recursive: true });
+  const agyCases = [
+    ["SessionStart", { conversationId: "a1", workspacePaths: [workDir], cwd: workDir }, false],
+    ["PreInvocation", { conversationId: "a1", workspacePaths: [workDir], cwd: workDir, lastUserInput: "add snappy button press animation", invocationNum: 0 }, false],
+    ["PreInvocation", { conversationId: "a1", workspacePaths: [workDir], cwd: workDir, lastUserInput: "add snappy button press animation", invocationNum: 1 }, true],
+    ["PreInvocation", { conversationId: "a1", workspacePaths: [workDir], cwd: workDir, lastUserInput: "recommend a pasta recipe for dinner", invocationNum: 0 }, true],
+    ["Stop", { conversationId: "a1", workspacePaths: [workDir], cwd: workDir, continuationActive: false }, false],
+    ["Stop", { conversationId: "a1", workspacePaths: [workDir], cwd: workDir, continuationActive: true }, true],
+  ];
+  for (const [ev, payload, expectEmpty] of agyCases) {
+    const cmd = agyHooks.buzzwords[ev][0].command;
+    const parts = cmd.split(" ");
+    const r = runHandler(parts[0], parts.slice(1), { cwd: agyDir, env: agyEnv, stdin: JSON.stringify(payload) });
+    const out = r.stdout.trim();
+    let valid = false;
+    if (out === "") valid = expectEmpty;
+    else if (!expectEmpty) {
+      const obj = JSON.parse(out);
+      valid =
+        (ev === "Stop" && obj.decision === "continue" && typeof obj.reason === "string") ||
+        (Array.isArray(obj.injectSteps) && !Object.hasOwn(obj, "additionalContext") && !Object.hasOwn(obj, "additional_context"));
+    }
+    check(`antigravity live ${ev} (expectEmpty=${expectEmpty})`, r.status === 0 && valid, `status=${r.status} out=${out.slice(0, 80)}`);
+  }
+
   console.log(failures === 0 ? "ALL CHECKS PASSED" : `${failures} FAILURE(S)`);
   if (failures > 0) process.exitCode = 1;
 } finally {

@@ -87,7 +87,7 @@ try {
   }
   fs.writeFileSync(relCfgPath, relCfg.replace("autoTriggerHarvester: false", "autoTriggerHarvester: true"), "utf8");
 
-  const ccInstall = path.join(workDir, "Claude Code cache/buzzwords-marketplace/buzzwords/0.3.0");
+  const ccInstall = path.join(workDir, "Claude Code cache/buzzwords-marketplace/buzzwords/0.4.0");
   const apInstall = path.join(workDir, "Agent Plugins/buzzwords");
   const ccData = path.join(workDir, "cc-data");
   const apData = path.join(workDir, "ap-data");
@@ -205,33 +205,112 @@ try {
     const after = hashTree(inst);
     check(`${host} installed plugin folder is untouched`, before.digest === after.digest);
 
+    const projectsDir = path.join(dataDir, "projects");
+    const projectEntries = fs.existsSync(projectsDir)
+      ? fs.readdirSync(projectsDir).filter((d) => /^[a-f0-9]{16}$/.test(d))
+      : [];
+    const hasProjGraph = projectEntries.some((d) => fs.existsSync(path.join(projectsDir, d, "index/graph.json")));
+    const harvestCount = projectEntries.reduce((sum, d) => {
+      const hDir = path.join(projectsDir, d, "state/once/harvest");
+      return sum + (fs.existsSync(hDir) ? fs.readdirSync(hDir).length : 0);
+    }, 0);
     const baseGraph = fs.existsSync(path.join(dataDir, "index/graph.json"));
-    const projDir = path.join(dataDir, "index/projects");
-    const hasProjGraph =
-      fs.existsSync(projDir) &&
-      fs.readdirSync(projDir).some((d) => /^[a-f0-9]{12}$/.test(d) && fs.existsSync(path.join(projDir, d, "graph.json")));
-    const harvestDir = path.join(dataDir, "state/once/harvest");
-    const harvestCount = fs.existsSync(harvestDir) ? fs.readdirSync(harvestDir).length : 0;
-    check(`${host} data dir has base graph, overlay graph, and 2 harvest markers`, baseGraph && hasProjGraph && harvestCount === 2, `base=${baseGraph} proj=${hasProjGraph} markers=${harvestCount}`);
+    check(`${host} data dir has isolated project overlay graph and 2 harvest markers`, projectEntries.length >= 1 && hasProjGraph && harvestCount === 2, `base=${baseGraph} proj=${hasProjGraph} markers=${harvestCount}`);
   }
 
   const cliBefore = hashTree(apInstall);
-  const doctor = spawnSync("node", [path.join(apInstall, "bin/buzzwords.mjs"), "doctor", "--json"], {
-    cwd: appDir,
+  const doctor = spawnSync("node", [path.join(apInstall, "bin/buzzwords.mjs"), "doctor", "--project-root", projectRoot, "--json"], {
+    cwd: apInstall,
     env: cleanEnv({ BUZZWORDS_DATA: cliData }),
     encoding: "utf8",
     timeout: 15000,
   });
   const docJson = JSON.parse(doctor.stdout);
+  const doctorSub = spawnSync("node", [path.join(apInstall, "bin/buzzwords.mjs"), "doctor", "--json"], {
+    cwd: appDir,
+    env: cleanEnv({ BUZZWORDS_DATA: cliData }),
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  const docSubJson = JSON.parse(doctorSub.stdout);
   const cliAfter = hashTree(apInstall);
   check(
-    "bundled CLI doctor writes nothing inside plugin and resolves inside install",
+    "bundled CLI doctor writes nothing inside plugin and resolves explicit + nested git-worktree scopes",
     doctor.status === 0 &&
       docJson.configPath.startsWith(apInstall) &&
       docJson.sourcesDir.startsWith(apInstall) &&
       docJson.stateDir.startsWith(cliData) &&
+      docJson.projectScope?.mode === "explicit" &&
+      doctorSub.status === 0 &&
+      docSubJson.projectScope?.mode === "git-worktree" &&
+      docSubJson.projectScope?.key === docJson.projectScope?.key &&
       cliBefore.digest === cliAfter.digest,
-    `stateDir=${docJson.stateDir}`,
+    `explicit=${docJson.projectScope?.mode}/${docJson.projectScope?.key} sub=${docSubJson.projectScope?.mode}/${docSubJson.projectScope?.key}`,
+  );
+
+  // CLI vs hook overlay parity (build, match, expand, lint) from outside project cwd via --project-root
+  const cliBuild = spawnSync("node", [path.join(apInstall, "bin/buzzwords.mjs"), "build", "--project-root", projectRoot, "--json"], {
+    cwd: apInstall,
+    env: cleanEnv({ BUZZWORDS_DATA: cliData }),
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  const cliMatch = spawnSync("node", [path.join(apInstall, "bin/buzzwords.mjs"), "match", "--project-root", projectRoot, "idempotency key payment retry"], {
+    cwd: apInstall,
+    env: cleanEnv({ BUZZWORDS_DATA: cliData }),
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  const cliExpand = spawnSync("node", [path.join(apInstall, "bin/buzzwords.mjs"), "expand", "--project-root", projectRoot, "BE-01"], {
+    cwd: apInstall,
+    env: cleanEnv({ BUZZWORDS_DATA: cliData }),
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  const cliLint = spawnSync("node", [path.join(apInstall, "bin/buzzwords.mjs"), "lint", "--project-root", projectRoot], {
+    cwd: apInstall,
+    env: cleanEnv({ BUZZWORDS_DATA: cliData }),
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  check(
+    "CLI build/match/expand/lint share overlay parity with hooks",
+    cliBuild.status === 0 &&
+      cliMatch.status === 0 && cliMatch.stdout.includes("BE-90") &&
+      cliExpand.status === 0 && cliExpand.stdout.includes("TEAM OVERRIDE") && cliExpand.stdout.includes("Layer: project") &&
+      cliLint.status === 0,
+    `build=${cliBuild.status} match=${cliMatch.status}/${cliMatch.stdout.includes("BE-90")} expand=${cliExpand.status}/${cliExpand.stdout.includes("TEAM OVERRIDE")}/${cliExpand.stdout.includes("Layer: project")} lint=${cliLint.status}`,
+  );
+
+  // Simulated Antigravity IDE install check
+  const agyRelease = path.join(workDir, "Antigravity Plugins/buzzwords");
+  const agyData = path.join(workDir, "agy-data");
+  copyTree(path.join(repoRoot, "plugin-antigravity"), agyRelease);
+  copyTree(fixturesDir, path.join(agyRelease, "sources"));
+  fs.mkdirSync(agyData, { recursive: true });
+  const agyBefore = hashTree(agyRelease);
+  const agyHooks = JSON.parse(fs.readFileSync(path.join(agyRelease, "hooks.json"), "utf8"));
+  const agyCmdParts = agyHooks.buzzwords.PreInvocation[0].command.split(" ");
+  const agyTurn0 = spawnSync(agyCmdParts[0], agyCmdParts.slice(1), {
+    cwd: agyRelease,
+    env: cleanEnv({ PLUGIN_DATA: agyData }),
+    input: JSON.stringify({ conversationId: "agy-1", workspacePaths: [projectRoot], cwd: appDir, lastUserInput: "add an idempotency key to the payment retry api", invocationNum: 0 }),
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  const agyTurn1 = spawnSync(agyCmdParts[0], agyCmdParts.slice(1), {
+    cwd: agyRelease,
+    env: cleanEnv({ PLUGIN_DATA: agyData }),
+    input: JSON.stringify({ conversationId: "agy-1", workspacePaths: [projectRoot], cwd: appDir, lastUserInput: "add an idempotency key to the payment retry api", invocationNum: 1 }),
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  const agyAfter = hashTree(agyRelease);
+  check(
+    "antigravity install sees BE-90 on invocationNum=0, debounces invocationNum=1, and writes nothing inside plugin",
+    agyTurn0.status === 0 && agyTurn0.stdout.includes("BE-90") && agyTurn0.stdout.includes("injectSteps") &&
+      agyTurn1.status === 0 && agyTurn1.stdout.trim() === "" &&
+      agyBefore.digest === agyAfter.digest,
   );
 
   console.log(failures === 0 ? "ALL CHECKS PASSED" : `${failures} FAILURE(S)`);

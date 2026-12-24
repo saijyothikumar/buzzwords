@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { selectParser, type ParserOverride } from "../parsers/registry.js";
 import { slugify } from "../parsers/types.js";
+import type { ResolvedBuzzwordsConfig } from "../schemas/config.js";
 import {
   CompiledGraphSchema,
   ENGINE_VERSION,
@@ -30,6 +31,10 @@ const STOP_WORDS = new Set([
   "stay", "need", "want", "see", "old", "new", "out", "off", "own", "per",
   "via", "who", "how", "why", "its", "get", "set", "let", "put", "try",
   "now", "few", "yet", "nor", "too",
+  "fix", "change", "changed", "changes", "add", "added", "show", "shows",
+  "does", "dont", "work", "works", "same", "different", "always", "never",
+  "instead", "across", "while", "where", "which", "their", "there", "other",
+  "another", "rather", "until", "again", "after", "since", "because",
 ]);
 
 function walkFiles(dir: string, root: string, out: string[] = []): string[] {
@@ -54,9 +59,19 @@ function inferDomain(relPath: string): string {
   return slugify(parts[0] ?? "general");
 }
 
+const TECH_TOKEN_RE =
+  /@[a-z0-9_-]+\/[a-z0-9_.-]+|\.[a-z][a-z0-9_-]+|[a-z][a-z0-9_-]*(?:\+\+|#)|[a-z0-9][a-z0-9_-]*(?:[./][a-z0-9][a-z0-9_-]*)+/gi;
+
 export function tokenizeText(text: string): string[] {
   const raw = text.toLowerCase();
   const out = new Set<string>();
+  const techMatches = raw.match(TECH_TOKEN_RE);
+  if (techMatches) {
+    for (const tm of techMatches) {
+      const clean = tm.replace(/[.,;:!?]+$/, "");
+      if (clean.length >= 2 && !STOP_WORDS.has(clean)) out.add(clean);
+    }
+  }
   const chunks = raw.split(/[^a-z0-9-]+/).filter(Boolean);
   for (const chunk of chunks) {
     const clean = chunk.replace(/^-+|-+$/g, "");
@@ -130,24 +145,25 @@ function resolveTargetUid(
   sourceNode: GraphNode,
   byUid: Map<string, GraphNode>,
   byIdOrSlug: Map<string, GraphNode[]>,
-): string | null {
+): { uid: string | null; ambiguous?: string[] } {
   const ref = rawRef.trim();
-  if (!ref) return null;
-  if (byUid.has(ref)) return ref;
+  if (!ref) return { uid: null };
+  if (byUid.has(ref)) return { uid: ref };
   const sameDomainUid = `${sourceNode.domain}:${ref}`;
-  if (byUid.has(sameDomainUid)) return sameDomainUid;
+  if (byUid.has(sameDomainUid)) return { uid: sameDomainUid };
   const sameDomainSlug = `${sourceNode.domain}:${slugify(ref)}`;
-  if (byUid.has(sameDomainSlug)) return sameDomainSlug;
+  if (byUid.has(sameDomainSlug)) return { uid: sameDomainSlug };
 
   const candidates = byIdOrSlug.get(ref.toLowerCase()) ?? byIdOrSlug.get(slugify(ref));
   if (candidates && candidates.length === 1 && candidates[0]) {
-    return candidates[0].uid;
+    return { uid: candidates[0].uid };
   }
   if (candidates && candidates.length > 1) {
     const local = candidates.find((c) => c.domain === sourceNode.domain);
-    return local ? local.uid : candidates[0]!.uid;
+    if (local) return { uid: local.uid };
+    return { uid: null, ambiguous: candidates.map((c) => c.uid) };
   }
-  return null;
+  return { uid: null };
 }
 
 function buildInvertedIndex(nodes: GraphNode[]): Record<string, string[]> {
@@ -173,17 +189,18 @@ function buildInvertedIndex(nodes: GraphNode[]): Record<string, string[]> {
       add(a, node.uid);
       for (const t of tokenizeText(a)) add(t, node.uid);
     }
+    for (const sig of node.signals ?? []) {
+      for (const t of tokenizeText(sig)) add(t, node.uid);
+    }
     for (const tag of node.tags) {
       add(tag, node.uid);
       for (const t of tokenizeText(tag)) add(t, node.uid);
     }
-    if (node.type === "family") {
-      for (const [facetKey, vals] of Object.entries(node.facets)) {
-        add(facetKey, node.uid);
-        for (const v of vals) {
-          add(v, node.uid);
-          add(`${facetKey}:${v}`, node.uid);
-        }
+    for (const [facetKey, vals] of Object.entries(node.facets)) {
+      if (node.type === "family") add(facetKey, node.uid);
+      for (const v of vals) {
+        if (node.type === "family") add(v, node.uid);
+        add(`${facetKey.toLowerCase()}:${v.toLowerCase()}`, node.uid);
       }
     }
     for (const item of node.items ?? []) {
@@ -422,7 +439,7 @@ export function compileGraph(options: CompileOptions): CompileResult {
                 uid: node.uid,
               });
             }
-            nodes[existingIdx] = merged;
+            nodes[existingIdx] = { ...merged, layer: entryNode.layer ?? entry.layer };
             continue;
           }
           diagnostics.push({
@@ -437,7 +454,7 @@ export function compileGraph(options: CompileOptions): CompileResult {
       }
       seenUids.add(node.uid);
       uidLayer.set(node.uid, entry.layer);
-      nodes.push(node);
+      nodes.push({ ...node, layer: entry.layer });
 
       // Ensure domain exists even if frontmatter overrode folder domain
       if (!domainMap.has(node.domain)) {
@@ -518,15 +535,23 @@ export function compileGraph(options: CompileOptions): CompileResult {
 
   for (const node of nodes) {
     if (node.family && node.type !== "family") {
-      const famUid = resolveTargetUid(node.family, node, byUid, byIdOrSlug);
-      if (famUid && famUid !== node.uid) {
-        pushEdge(node.uid, famUid, "belongs-to");
+      const famRes = resolveTargetUid(node.family, node, byUid, byIdOrSlug);
+      if (famRes.uid && famRes.uid !== node.uid) {
+        pushEdge(node.uid, famRes.uid, "belongs-to");
       }
     }
     for (const minRef of node.minimums) {
       const target = resolveTargetUid(minRef, node, byUid, byIdOrSlug);
-      if (target) {
-        pushEdge(target, node.uid, "minimum-of");
+      if (target.uid) {
+        pushEdge(target.uid, node.uid, "minimum-of");
+      } else if (target.ambiguous) {
+        diagnostics.push({
+          code: "AMBIGUOUS_REFERENCE",
+          severity: "warning",
+          message: `Ambiguous minimum "${minRef}" on "${node.uid}": matches ${target.ambiguous.join(", ")}`,
+          filePath: node.filePath,
+          uid: node.uid,
+        });
       } else {
         diagnostics.push({
           code: "BROKEN_EDGE",
@@ -541,8 +566,16 @@ export function compileGraph(options: CompileOptions): CompileResult {
       const refs = node[field] as string[];
       for (const ref of refs) {
         const target = resolveTargetUid(ref, node, byUid, byIdOrSlug);
-        if (target) {
-          pushEdge(node.uid, target, edgeType);
+        if (target.uid) {
+          pushEdge(node.uid, target.uid, edgeType);
+        } else if (target.ambiguous) {
+          diagnostics.push({
+            code: "AMBIGUOUS_REFERENCE",
+            severity: "warning",
+            message: `Ambiguous ${edgeType} target "${ref}" on "${node.uid}": matches ${target.ambiguous.join(", ")} (use domain-qualified UID)`,
+            filePath: node.filePath,
+            uid: node.uid,
+          });
         } else {
           diagnostics.push({
             code: "BROKEN_EDGE",
@@ -562,17 +595,17 @@ export function compileGraph(options: CompileOptions): CompileResult {
     const linked = decisionLinks.get(node.uid) ?? new Set<string>();
     for (const r of node.related) {
       const t = resolveTargetUid(r, node, byUid, byIdOrSlug);
-      if (t) linked.add(t);
+      if (t.uid) linked.add(t.uid);
     }
     decisionLinks.set(node.uid, linked);
   }
   for (const node of nodes) {
     for (const r of node.related) {
       const t = resolveTargetUid(r, node, byUid, byIdOrSlug);
-      if (t && byUid.get(t)?.kind === "decision") {
-        const linked = decisionLinks.get(t) ?? new Set<string>();
+      if (t.uid && byUid.get(t.uid)?.kind === "decision") {
+        const linked = decisionLinks.get(t.uid) ?? new Set<string>();
         linked.add(node.uid);
-        decisionLinks.set(t, linked);
+        decisionLinks.set(t.uid, linked);
       }
     }
   }
@@ -580,7 +613,7 @@ export function compileGraph(options: CompileOptions): CompileResult {
   for (const node of nodes) {
     if (node.conflicts.length > 0) {
       const hasDecision = node.conflicts.every((cRef) => {
-        const targetUid = resolveTargetUid(cRef, node, byUid, byIdOrSlug);
+        const targetUid = resolveTargetUid(cRef, node, byUid, byIdOrSlug).uid;
         if (!targetUid) return false;
         for (const linked of decisionLinks.values()) {
           if (linked.has(node.uid) && linked.has(targetUid)) return true;
@@ -643,4 +676,19 @@ export function compileGraph(options: CompileOptions): CompileResult {
   }
 
   return { graph: validated.data, skipped: false, writtenFiles };
+}
+
+export function compileWithConfig(
+  config: ResolvedBuzzwordsConfig,
+  opts: { force?: boolean; fastCheck?: boolean; write?: boolean } = {},
+): CompileResult {
+  return compileGraph({
+    sourcesDir: config.resolvedPaths.sourcesDir,
+    projectSourcesDir: config.resolvedPaths.projectSourcesDir,
+    indexDir: config.resolvedPaths.indexDir,
+    overrides: config.parsers.overrides,
+    force: opts.force,
+    fastCheck: opts.fastCheck,
+    write: opts.write,
+  });
 }

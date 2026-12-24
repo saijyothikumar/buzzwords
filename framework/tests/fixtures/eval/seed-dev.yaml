@@ -1,0 +1,78 @@
+name: buzzwords-seed-dev
+description: Development tuning suite across the 24-entry Angular/API/DB/Security/Reporting seed corpus.
+cases:
+  - id: exact-id-fe01
+    category: exact_id
+    prompt: Check FE-01 before refactoring signals
+    expectInclude: [frontend:FE-01]
+    expectDormant: false
+
+  - id: exact-id-db05
+    category: exact_id
+    prompt: Review DB-05 for billing aggregation
+    expectInclude: [database:DB-05]
+    expectDormant: false
+
+  - id: alias-ng0600
+    category: alias
+    prompt: Fix NG0600 in derived signal calculation
+    expectInclude: [frontend:FE-01]
+    expectDormant: false
+
+  - id: alias-rfc9457
+    category: alias
+    prompt: Standardize API failures using RFC 9457 problem details
+    expectInclude: [api:API-03]
+    expectDormant: false
+
+  - id: signal-stale-filter
+    category: signal
+    prompt: Old results replace new filter when switching tabs quickly
+    expectInclude: [frontend:FE-04]
+    acceptable: [frontend:FE-05]
+    expectDormant: false
+
+  - id: signal-duplicate-calls
+    category: signal
+    prompt: Same endpoint called twice on page load
+    expectInclude: [frontend:FE-05]
+    acceptable: [frontend:FE-04]
+    expectDormant: false
+
+  - id: signal-double-charge
+    category: signal
+    prompt: Network retry created two records in checkout
+    expectInclude: [api:API-02]
+    acceptable: [api:API-04]
+    expectDormant: false
+
+  - id: signal-other-tenant
+    category: signal
+    prompt: User can see another customer's report by changing URL id
+    expectInclude: [security:SEC-01]
+    acceptable: [security:SEC-02, reporting:RPT-05]
+    expectDormant: false
+
+  - id: signal-fanout-sum
+    category: signal
+    prompt: Revenue doubled after join on tags table
+    expectInclude: [reporting:RPT-01]
+    acceptable: [reporting:RPT-05]
+    expectDormant: false
+
+  - id: signal-pooler-leak
+    category: signal
+    prompt: Connection pool exhausted and random tenant sees wrong timezone
+    expectInclude: [database:DB-03]
+    acceptable: [database:DB-05]
+    expectDormant: false
+
+  - id: dormant-copy-edit
+    category: dormancy
+    prompt: Fix spelling typo in the welcome banner subtitle
+    expectDormant: true
+
+  - id: dormant-recipe
+    category: dormancy
+    prompt: Suggest a vegetarian pasta recipe with garlic and spinach
+    expectDormant: true

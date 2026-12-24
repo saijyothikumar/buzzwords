@@ -1,7 +1,7 @@
 {
   "name": "buzzwords-engine",
-  "version": "0.3.0",
-  "description": "Portable Agent Plugins 1.1 and Claude Code hook engine, heterogeneous parser pipeline, compiled graph index, and budgeted micro-checklist selector.",
+  "version": "0.4.0",
+  "description": "Portable Agent Plugins 1.1, Claude Code, and Antigravity IDE hook engine, heterogeneous parser pipeline, compiled graph index, and budgeted micro-checklist selector.",
   "type": "module",
   "private": true,
   "bin": {

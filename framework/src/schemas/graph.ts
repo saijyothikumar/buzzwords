@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ParserNameSchema } from "./config.js";
 
 export const GRAPH_SCHEMA_VERSION = "1.0.0";
-export const ENGINE_VERSION = "0.3.0";
+export const ENGINE_VERSION = "0.4.0";
 
 export const NodeTypeSchema = z.enum([
   "entrypoint",
@@ -94,6 +94,7 @@ export const GraphNodeSchema = z.object({
   status: StatusSchema.default("active"),
   summary: z.string().default(""),
   aliases: z.array(z.string()).default([]),
+  signals: z.array(z.string()).default([]),
   tags: z.array(z.string()).default([]),
   facets: z.record(z.string(), z.array(z.string())).default({}),
   scope: z.string().optional(),
@@ -123,6 +124,7 @@ export const GraphNodeSchema = z.object({
   lineStart: z.number().int().min(1).default(1),
   lineEnd: z.number().int().min(1).optional(),
   parser: ParserNameSchema,
+  layer: z.enum(["plugin", "project"]).optional(),
   extras: z.record(z.string(), z.unknown()).default({}),
 });
 

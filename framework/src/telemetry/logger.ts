@@ -29,7 +29,11 @@ export interface SemanticTraceMeta {
   durationMs?: number;
   inputTokens?: number;
   candidateCount?: number;
+  eligibleCount?: number;
+  evaluatedCount?: number;
   changedTopSet?: boolean;
+  changedMembership?: boolean;
+  changedOrder?: boolean;
 }
 
 export interface TelemetryEvent {
@@ -68,6 +72,8 @@ const ALLOWED_REASON_TAGS = new Set([
   "exact-id",
   "exact-name",
   "alias",
+  "signal",
+  "facet",
   "token",
   "domain-trigger",
   "family-minimum",

@@ -8,6 +8,7 @@ export interface MatchOptions {
   excludeDomains?: string[];
   includeExperimental?: boolean;
   includeFamilies?: boolean;
+  facets?: Record<string, string[]>;
 }
 
 export interface ScoredMatch {
@@ -26,6 +27,78 @@ export interface MatchResult {
   missingCategories: string[];
   excluded: Array<{ domain: string; reason: string }>;
   requiredMinimums: string[];
+  entryMinimums?: Record<string, string[]>;
+}
+
+const ACTIONABLE_EDGE_TYPES = new Set(["depends-on", "conflicts", "supersedes", "distinct-from"]);
+
+export function attachRelatedEdges(graph: CompiledGraph, matches: ScoredMatch[]): void {
+  const edgesBySource = new Map<string, GraphEdge[]>();
+  for (const edge of graph.edges) {
+    if (!ACTIONABLE_EDGE_TYPES.has(edge.type)) continue;
+    const list = edgesBySource.get(edge.from) ?? [];
+    list.push(edge);
+    edgesBySource.set(edge.from, list);
+  }
+  for (const m of matches) {
+    const rel = edgesBySource.get(m.node.uid);
+    if (rel && rel.length > 0) m.relatedEdges = rel;
+  }
+}
+
+export function computeEntryAndRequiredMinimums(
+  graph: CompiledGraph,
+  matches: ScoredMatch[],
+): { requiredMinimums: string[]; entryMinimums: Record<string, string[]> } {
+  const familyNodes = new Map(
+    graph.nodes.filter((n) => n.type === "family").map((n) => [`${n.domain}:${n.slug}`, n]),
+  );
+  const finalMinimumsSet = new Set<string>();
+  const entryMinimums: Record<string, string[]> = {};
+  for (const m of matches) {
+    if (!m.node.family) continue;
+    const fam = familyNodes.get(`${m.node.domain}:${m.node.family}`);
+    if (fam && fam.minimums.length > 0) {
+      entryMinimums[m.node.uid] = [...fam.minimums];
+      for (const minRef of fam.minimums) finalMinimumsSet.add(minRef);
+    }
+  }
+  return { requiredMinimums: [...finalMinimumsSet].sort(), entryMinimums };
+}
+
+export function promoteFamilyMinimums(
+  graph: CompiledGraph,
+  matches: ScoredMatch[],
+  isEligibleNode: (node: GraphNode) => boolean,
+  minScore: number,
+  shouldPromote: (m: ScoredMatch) => boolean = () => true,
+): ScoredMatch[] {
+  const nodeByUid = new Map(graph.nodes.map((n) => [n.uid, n]));
+  const familyNodes = new Map(
+    graph.nodes.filter((n) => n.type === "family").map((n) => [`${n.domain}:${n.slug}`, n]),
+  );
+  const existingUids = new Set(matches.map((s) => s.node.uid));
+  const promoted: ScoredMatch[] = [];
+
+  for (const m of matches) {
+    if (!m.node.family || !shouldPromote(m)) continue;
+    const fam = familyNodes.get(`${m.node.domain}:${m.node.family}`);
+    if (!fam) continue;
+    for (const minRef of fam.minimums) {
+      const minNode =
+        nodeByUid.get(`${m.node.domain}:${minRef}`) ??
+        graph.nodes.find((n) => n.domain === m.node.domain && (n.id === minRef || n.slug === minRef));
+      if (minNode && isEligibleNode(minNode) && !existingUids.has(minNode.uid)) {
+        existingUids.add(minNode.uid);
+        promoted.push({
+          node: minNode,
+          score: Number(Math.max(minScore, m.score - 0.1).toFixed(2)),
+          reasons: [`family-minimum:${fam.slug}`],
+        });
+      }
+    }
+  }
+  return promoted;
 }
 
 const PRIORITY_BONUS: Record<GraphNode["priority"], number> = {
@@ -83,6 +156,7 @@ export function matchQuery(
     excludeDomains = [],
     includeExperimental = false,
     includeFamilies = false,
+    facets,
   } = options;
 
   const queryLower = query.toLowerCase();
@@ -118,7 +192,7 @@ export function matchQuery(
     uid: string,
     delta: number,
     reason: string,
-    kind: "token" | "exact" | "trigger" | "minimum" = "token",
+    kind: "token" | "exact" | "signal" | "facet" | "trigger" | "minimum" = "token",
   ) => {
     let entry = candidateScores.get(uid);
     if (!entry) {
@@ -148,6 +222,24 @@ export function matchQuery(
     for (const alias of node.aliases) {
       if (matchesBoundaryPhrase(queryLower, alias)) {
         bump(node.uid, 2, `alias:${alias}`, "exact");
+      }
+    }
+    for (const signal of node.signals ?? []) {
+      if (matchesBoundaryPhrase(queryLower, signal)) {
+        bump(node.uid, 1.25, `signal:${signal}`, "signal");
+      }
+    }
+  }
+
+  if (facets) {
+    for (const [facetKey, vals] of Object.entries(facets)) {
+      const normKey = facetKey.trim().toLowerCase();
+      for (const v of vals) {
+        const normVal = v.trim().toLowerCase();
+        if (!normVal) continue;
+        for (const uid of lookupIndex(graph.invertedIndex, `${normKey}:${normVal}`)) {
+          bump(uid, 0.75, `facet:${normKey}:${normVal}`, "facet");
+        }
       }
     }
   }
@@ -222,33 +314,16 @@ export function matchQuery(
     }
   }
 
-  const familyNodes = new Map(
-    graph.nodes.filter((n) => n.type === "family").map((n) => [`${n.domain}:${n.slug}`, n]),
+  const promotedMinimums = promoteFamilyMinimums(
+    graph,
+    scored,
+    isEligibleNode,
+    minScore,
+    (m) => {
+      const ev = evidenceMeta.get(m.node.uid);
+      return Boolean(ev && (ev.hasExact || ev.tokenHits >= 2 || ev.evidenceScore >= 1.5));
+    },
   );
-  const scoredUids = new Set(scored.map((s) => s.node.uid));
-  const promotedMinimums: ScoredMatch[] = [];
-
-  for (const m of scored) {
-    if (!m.node.family) continue;
-    const ev = evidenceMeta.get(m.node.uid);
-    if (!ev || (!ev.hasExact && ev.tokenHits < 2 && ev.evidenceScore < 1.5)) continue;
-    const fam = familyNodes.get(`${m.node.domain}:${m.node.family}`);
-    if (!fam) continue;
-    for (const minRef of fam.minimums) {
-      const minNode =
-        nodeByUid.get(`${m.node.domain}:${minRef}`) ??
-        graph.nodes.find((n) => n.domain === m.node.domain && (n.id === minRef || n.slug === minRef));
-      if (minNode && isEligibleNode(minNode) && !scoredUids.has(minNode.uid)) {
-        scoredUids.add(minNode.uid);
-        promotedMinimums.push({
-          node: minNode,
-          score: Number(Math.max(minScore, m.score - 0.1).toFixed(2)),
-          reasons: [`family-minimum:${fam.slug}`],
-        });
-      }
-    }
-  }
-
   scored.push(...promotedMinimums);
 
   scored.sort((a, b) => {
@@ -258,28 +333,8 @@ export function matchQuery(
 
   const matches = scored.slice(0, maxItems);
   const coveredDomains = [...new Set(matches.map((m) => m.node.domain))].sort();
-
-  const ACTIONABLE_EDGE_TYPES = new Set(["depends-on", "conflicts", "supersedes", "distinct-from"]);
-  const edgesBySource = new Map<string, GraphEdge[]>();
-  for (const edge of graph.edges) {
-    if (!ACTIONABLE_EDGE_TYPES.has(edge.type)) continue;
-    const list = edgesBySource.get(edge.from) ?? [];
-    list.push(edge);
-    edgesBySource.set(edge.from, list);
-  }
-  for (const m of matches) {
-    const rel = edgesBySource.get(m.node.uid);
-    if (rel && rel.length > 0) m.relatedEdges = rel;
-  }
-
-  const finalMinimumsSet = new Set<string>();
-  for (const m of matches) {
-    if (!m.node.family) continue;
-    const fam = familyNodes.get(`${m.node.domain}:${m.node.family}`);
-    if (fam) {
-      for (const minRef of fam.minimums) finalMinimumsSet.add(minRef);
-    }
-  }
+  attachRelatedEdges(graph, matches);
+  const { requiredMinimums, entryMinimums } = computeEntryAndRequiredMinimums(graph, matches);
 
   const coveredTokens = new Set<string>();
   for (const m of matches) {
@@ -304,6 +359,7 @@ export function matchQuery(
     coveredDomains,
     missingCategories: missingCategories.slice(0, 8),
     excluded,
-    requiredMinimums: [...finalMinimumsSet].sort(),
+    requiredMinimums,
+    entryMinimums,
   };
 }

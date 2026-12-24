@@ -15,15 +15,15 @@ This skill connects Agent Plugins 1.1 and Claude Code hosts to the bundled Buzzw
 
 ## Commands
 
-Run these commands from this skill's folder; `../../bin/buzzwords.mjs` is the plugin's bundled CLI (CLI writes default to `BUZZWORDS_DATA` or your per-user state directory, never inside `plugin/`).
+Always pass `--project-root <workspace>` (or run the absolute path to `bin/buzzwords.mjs` from your project root) so project isolation and `.buzzwords/sources/` overlays resolve to the active project rather than this skill's directory. CLI writes default to `BUZZWORDS_DATA` or your per-user state directory, never inside the plugin folder.
 
-- `node ../../bin/buzzwords.mjs doctor` — check config, index state, and decision key presence.
-- `node ../../bin/buzzwords.mjs build` — compile shipped and overlay sources into the graph index.
-- `node ../../bin/buzzwords.mjs lint` — run spec quality gates on the compiled graph.
-- `node ../../bin/buzzwords.mjs match "<prompt>"` — dry-run matching and budgeted checklist output.
-- `node ../../bin/buzzwords.mjs expand <uid|id|slug>` — inspect a single concept with full metadata and graph edges.
+- `node ../../bin/buzzwords.mjs doctor --project-root <workspace>` — check config, project scope, index state, and decision key presence.
+- `node ../../bin/buzzwords.mjs build --project-root <workspace>` — compile shipped and overlay sources into the project's graph index.
+- `node ../../bin/buzzwords.mjs lint --project-root <workspace>` — run spec quality gates on the effective compiled graph.
+- `node ../../bin/buzzwords.mjs match --project-root <workspace> "<prompt>"` — dry-run matching and budgeted checklist output.
+- `node ../../bin/buzzwords.mjs expand --project-root <workspace> <uid|id|slug>` — inspect a single concept with full metadata, kind fields, provenance, Markdown body, and graph edges.
 - `node ../../bin/buzzwords.mjs audit [minimums...]` — print the canonical audit output **template**.
-- `node ../../bin/buzzwords.mjs trace [--limit N] [--id <traceId>]` — inspect minimal zero-PII selection traces.
-- `node ../../bin/buzzwords.mjs feedback --trace <id> --uid <uid> --verdict <verdict>` — record lightweight concept feedback.
-- `node ../../bin/buzzwords.mjs eval <file>` — run unified evaluation metrics against a suite.
-- `node ../../bin/buzzwords.mjs probe <file>` — run declarative routing probe tests.
+- `node ../../bin/buzzwords.mjs trace --project-root <workspace> [--limit N] [--id <traceId>]` — inspect minimal zero-PII selection traces for the active project scope.
+- `node ../../bin/buzzwords.mjs feedback --project-root <workspace> --trace <id> --uid <uid> --verdict <verdict>` — record lightweight concept feedback.
+- `node ../../bin/buzzwords.mjs eval --project-root <workspace> <file> [--semantic]` — run offline lexical eval (or opt-in live semantic eval with `--semantic`).
+- `node ../../bin/buzzwords.mjs probe --project-root <workspace> <file>` — run declarative routing probe tests.

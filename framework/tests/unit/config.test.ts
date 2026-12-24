@@ -9,7 +9,6 @@ describe("config loader & schema", () => {
     expect(parsed.selection.maxChecklistItems).toBe(10);
     expect(parsed.selection.maxInjectedTokens).toBe(450);
     expect(parsed.review.approvalMode).toBe("mandatory");
-    expect(parsed.harness.adapter).toBe("auto");
     expect(parsed.hooks.enabledEvents).toContain("UserPromptSubmit");
     expect(parsed.hooks.enabledEvents).not.toContain("PreToolUse");
     expect(parsed.paths.projectSourcesDir).toBe(".buzzwords/sources");

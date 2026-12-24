@@ -82,18 +82,44 @@ export function slugify(value: string): string {
 
 export function toStringArray(value: unknown): string[] {
   if (!value) return [];
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => (typeof item === "string" ? item.trim() : String(item).trim()))
-      .filter(Boolean);
+  const rawList = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of rawList) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
   }
-  if (typeof value === "string") {
-    return value
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+  return out;
+}
+
+export function toStatementArray(value: unknown): string[] {
+  if (!value) return [];
+  const rawList = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? [value]
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of rawList) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(trimmed);
   }
-  return [];
+  return out;
 }
 
 export function toFacetMap(value: unknown): Record<string, string[]> {
@@ -296,11 +322,11 @@ export function extractKindFields(data: Record<string, unknown>): Partial<GraphN
   if (typeof data.when === "string" && data.when.trim()) out.when = data.when.trim();
   if (typeof data.then === "string" && data.then.trim()) out.then = data.then.trim();
   if (typeof data.unless === "string" && data.unless.trim()) out.unless = data.unless.trim();
-  if (Array.isArray(data.if) || Array.isArray(data.then) || Array.isArray(data.else)) {
+  if (Array.isArray(data.if) || Array.isArray(data.then) || Array.isArray(data.else) || typeof data.if === "string" || typeof data.else === "string") {
     out.branches = {
-      if: toStringArray(data.if),
-      then: toStringArray(data.then),
-      else: toStringArray(data.else),
+      if: toStatementArray(data.if),
+      then: toStatementArray(data.then),
+      else: toStatementArray(data.else),
     };
   }
   if (typeof data.problem === "string" && data.problem.trim()) out.problem = data.problem.trim();

@@ -17,6 +17,13 @@ export function estimateTokens(text: string): number {
 export interface FormattedChecklistResult {
   text: string;
   emittedUids: string[];
+  candidateUids: string[];
+  selectedUids: string[];
+  deliveredFullUids: string[];
+  deliveredReferenceUids: string[];
+  deferredUids: string[];
+  deliveredDomains: string[];
+  deliveredMinimums: string[];
   estimatedTokens: number;
   omittedCount: number;
 }
@@ -111,16 +118,24 @@ export function formatMicroChecklistDetailed(
       `Buzzwords dormant — no matching entries for current request.${gapLine}`,
       maxTokens,
     );
-    return { text, emittedUids: [], estimatedTokens: estimateTokens(text), omittedCount: 0 };
+    return {
+      text,
+      emittedUids: [],
+      candidateUids: [],
+      selectedUids: [],
+      deliveredFullUids: [],
+      deliveredReferenceUids: [],
+      deferredUids: [],
+      deliveredDomains: [],
+      deliveredMinimums: [],
+      estimatedTokens: estimateTokens(text),
+      omittedCount: 0,
+    };
   }
 
-  const headerLines = [
-    "### Buzzwords Micro-Checklist",
-    `- Covered domains: ${result.coveredDomains.join(", ")}`,
-  ];
-  if (result.requiredMinimums.length > 0) {
-    headerLines.push(`- Family minimums: ${result.requiredMinimums.join(", ")}`);
-  }
+  const candidateUids = result.matches.map((m) => m.node.uid);
+  const candidates = result.matches.slice(0, maxItems);
+  const selectedUids = candidates.map((m) => m.node.uid);
 
   const footerLines: string[] = [];
   if (result.excluded.length > 0) {
@@ -130,62 +145,100 @@ export function formatMicroChecklistDetailed(
     footerLines.push(`- Excluded: ${summary}`);
   }
 
-  const baseText = [...headerLines, ...footerLines].join("\n");
-  let tokenCount = estimateTokens(baseText);
-  const itemLines: string[] = [];
-  const emittedUids: string[] = [];
-  const candidates = result.matches.slice(0, maxItems);
+  const buildHeader = (delivered: ScoredMatch[]): string[] => {
+    const doms = [...new Set(delivered.map((m) => m.node.domain))].sort();
+    const lines = ["### Buzzwords Micro-Checklist"];
+    if (doms.length > 0) lines.push(`- Covered domains: ${doms.join(", ")}`);
+    const mins = new Set<string>();
+    for (const m of delivered) {
+      for (const min of result.entryMinimums?.[m.node.uid] ?? []) mins.add(min);
+    }
+    if (mins.size > 0) {
+      lines.push(`- Family minimums: ${[...mins].sort().join(", ")}`);
+    }
+    return lines;
+  };
+
+  const renderPackage = (items: Array<{ match: ScoredMatch; line: string; form: "full" | "ref" }>) => {
+    const deliveredMatches = items.map((i) => i.match);
+    const headerLines = buildHeader(deliveredMatches);
+    const text = [...headerLines, ...items.map((i) => i.line), ...footerLines].join("\n");
+    const deliveredDomains = [...new Set(deliveredMatches.map((m) => m.node.domain))].sort();
+    const minSet = new Set<string>();
+    for (const m of deliveredMatches) {
+      for (const min of result.entryMinimums?.[m.node.uid] ?? []) minSet.add(min);
+    }
+    const deliveredMinimums = [...minSet].sort();
+    return { text, tokens: estimateTokens(text), deliveredDomains, deliveredMinimums };
+  };
+
+  const items: Array<{ match: ScoredMatch; line: string; form: "full" | "ref" }> = [];
 
   for (const m of candidates) {
     const idLabel = m.node.id ?? m.node.slug;
-    const summary = m.node.summary || m.node.name;
     const block = formatEntryBlock(m, detailLevel);
-    const blockTokens = estimateTokens(block) + 1;
+    const nextWithFull = renderPackage([...items, { match: m, line: block, form: "full" }]);
 
-    if (tokenCount + blockTokens > maxTokens) {
-      if (itemLines.length > 0 && tokenCount + blockTokens <= hardCeiling) {
-        itemLines.push(block);
-        emittedUids.push(m.node.uid);
-        tokenCount += blockTokens;
-        break;
-      }
-      if (itemLines.length === 0) {
-        const remainingTokens = Math.max(0, hardCeiling - tokenCount);
-        const expandRef = `- [ ] \`${idLabel}\` (use \`buzzwords expand ${m.node.uid}\`)`;
-        const candidateLine =
-          estimateTokens(expandRef) <= remainingTokens
-            ? expandRef
-            : fitToTokenBudget(`- [ ] \`${idLabel}\` — ${summary}`, remainingTokens);
-        if (candidateLine.length > 0 && estimateTokens(candidateLine) <= remainingTokens) {
-          itemLines.push(candidateLine);
-          emittedUids.push(m.node.uid);
-          tokenCount += estimateTokens(candidateLine) + 1;
-        }
-      }
+    if (nextWithFull.tokens <= maxTokens) {
+      items.push({ match: m, line: block, form: "full" });
+      continue;
+    }
+
+    if (nextWithFull.tokens <= hardCeiling) {
+      items.push({ match: m, line: block, form: "full" });
       break;
     }
 
-    itemLines.push(block);
-    emittedUids.push(m.node.uid);
-    tokenCount += blockTokens;
+    if (items.length === 0) {
+      const expandRef = `- [ ] \`${idLabel}\` (use \`buzzwords expand ${m.node.uid}\`)`;
+      const nextWithRef = renderPackage([{ match: m, line: expandRef, form: "ref" }]);
+      if (nextWithRef.tokens <= hardCeiling) {
+        items.push({ match: m, line: expandRef, form: "ref" });
+      }
+    }
+    break;
   }
 
-  const rawText = [...headerLines, ...itemLines, ...footerLines].join("\n");
-  const text = estimateTokens(rawText) > hardCeiling ? fitToTokenBudget(rawText, hardCeiling) : rawText;
-  const finalEmittedUids =
-    text === rawText
-      ? emittedUids
-      : emittedUids.filter((uid) => {
-          const match = candidates.find((c) => c.node.uid === uid);
-          const idLabel = match?.node.id ?? match?.node.slug ?? uid;
-          return text.includes(`- [ ] \`${idLabel}\``);
-        });
+  let pkg = renderPackage(items);
+  while (items.length > 0 && pkg.tokens > hardCeiling) {
+    items.pop();
+    pkg = renderPackage(items);
+  }
+
+  if (items.length === 0) {
+    return {
+      text: "",
+      emittedUids: [],
+      candidateUids,
+      selectedUids,
+      deliveredFullUids: [],
+      deliveredReferenceUids: [],
+      deferredUids: selectedUids,
+      deliveredDomains: [],
+      deliveredMinimums: [],
+      estimatedTokens: 0,
+      omittedCount: selectedUids.length,
+    };
+  }
+
+  const deliveredFullUids = items.filter((i) => i.form === "full").map((i) => i.match.node.uid);
+  const deliveredReferenceUids = items.filter((i) => i.form === "ref").map((i) => i.match.node.uid);
+  const emittedUids = items.map((i) => i.match.node.uid);
+  const emittedSet = new Set(emittedUids);
+  const deferredUids = selectedUids.filter((uid) => !emittedSet.has(uid));
 
   return {
-    text,
-    emittedUids: finalEmittedUids,
-    estimatedTokens: estimateTokens(text),
-    omittedCount: Math.max(0, candidates.length - finalEmittedUids.length),
+    text: pkg.text,
+    emittedUids,
+    candidateUids,
+    selectedUids,
+    deliveredFullUids,
+    deliveredReferenceUids,
+    deferredUids,
+    deliveredDomains: pkg.deliveredDomains,
+    deliveredMinimums: pkg.deliveredMinimums,
+    estimatedTokens: pkg.tokens,
+    omittedCount: deferredUids.length,
   };
 }
 

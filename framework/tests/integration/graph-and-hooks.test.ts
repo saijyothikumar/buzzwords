@@ -99,12 +99,11 @@ describe("compiled graph index & matcher integration", () => {
           stateDir: path.join(tmp, ".state"),
           parkingDir: path.join(tmp, ".state/parking"),
           telemetryFile: path.join(tmp, ".state/telemetry.jsonl"),
-          activeChecklistFile: path.join(tmp, ".state/active-checklist.json"),
         },
       };
 
       const startOut = await handleHookEvent({ event: "SessionStart", sessionId: "s1", cwd: tmp, raw: {} }, cfg);
-      expect(startOut.additionalContext).toContain("Buzzwords engine v0.3.0 ready");
+      expect(startOut.additionalContext).toContain("Buzzwords engine v0.4.0 ready");
 
       const promptOut = await handleHookEvent(
         { event: "UserPromptSubmit", sessionId: "s1", cwd: tmp, prompt: "Add button press animation", raw: {} },

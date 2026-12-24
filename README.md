@@ -1,6 +1,6 @@
 # Buzzwords
 
-![version](https://img.shields.io/badge/version-v0.3.0-blue)
+![version](https://img.shields.io/badge/version-v0.4.0-blue)
 ![spec](https://img.shields.io/badge/spec-v1.1-lightgrey)
 ![agent-plugins](https://img.shields.io/badge/Agent_Plugins-1.1.0-brightgreen)
 ![node](https://img.shields.io/badge/node-%3E%3D22.12-339933)
@@ -8,17 +8,17 @@
 Portable engineering buzzword engine and specification for AI coding agents — cherry-picking concise, budgeted micro-checklists from categorized knowledge instead of bloated prompt skills.
 
 > [!NOTE]
-> Version `v0.3.0` ships the **self-contained dual-host `plugin/` package, engine, and normalized specification**. The shipped `plugin/sources/` content layer is intentionally empty until real domains are ingested (or supplied via a project overlay at `.buzzwords/sources/`).
+> Version `v0.4.0` ships self-contained packages for **Agent Plugins `1.1.0` & Claude Code** ([plugin/](plugin/buzzwords.config.yaml)) and **Antigravity IDE** ([plugin-antigravity/](plugin-antigravity/buzzwords.config.yaml)). Shipped `sources/` remain intentionally empty until domains are promoted (or supplied via a project overlay at `.buzzwords/sources/`); a reviewed 24-entry Angular/API/DB/Security/Reporting seed corpus is staged in `framework/tests/fixtures/eval/seed-corpus/`.
 
 ## Key Features
 
-- **Self-contained dual-host `plugin/`:** Single-file `esbuild` bundle (`plugin/bin/buzzwords.mjs`) plus generated manifests for both **Agent Plugins `1.1.0`** (`plugin/plugin.json`, `plugin/hooks.json`) and **Claude Code** (`plugin/.claude-plugin/plugin.json`, `plugin/hooks/hooks.json`, root `.claude-plugin/marketplace.json`). No `package.json`, `node_modules`, `src/`, `tests/`, or `dist/` ship inside `plugin/`.
-- **Explicit host wire layer:** Hooks pass `--host agent-plugins-1.1` or `--host claude-code`, print empty output (`""`) on no-op or errors (never `{}`), enforce `Stop` continuation loop guards, and claim harvest directives atomically once per session.
-- **Project knowledge overlay:** Shipped `plugin/sources/` layers cleanly with optional `.buzzwords/sources/` walked up from the project working directory (stopping at `.git`), with `SHADOWED_BY_PROJECT` info diagnostics.
-- **Zero-write-in-plugin state:** Hooks write to `PLUGIN_DATA` / `CLAUDE_PLUGIN_DATA`; bundled CLI commands default to `BUZZWORDS_DATA` or per-user state (`%LOCALAPPDATA%\buzzwords` on Windows, `$XDG_STATE_HOME/buzzwords` or `~/.local/state/buzzwords` elsewhere).
+- **Self-contained multi-host plugins:** Single-file `esbuild` bundle (`bin/buzzwords.mjs`) plus generated manifests for **Agent Plugins `1.1.0`** (`plugin/plugin.json`, `plugin/hooks.json`), **Claude Code** (`plugin/.claude-plugin/plugin.json`, `plugin/hooks/hooks.json`, root `.claude-plugin/marketplace.json`), and **Antigravity IDE** (`plugin-antigravity/plugin.json`, named-hook `plugin-antigravity/hooks.json` with `PreInvocation` `invocationNum === 0` debounce).
+- **Explicit host wire layer:** Hooks pass `--host agent-plugins-1.1`, `--host claude-code`, or `--host antigravity`, emit empty output (`""`) on no-op or errors, enforce `Stop` continuation loop guards, and claim harvest directives atomically once per session.
+- **Root-keyed project isolation & overlay:** Resolves project scope via `--project-root`, Git worktree root (incl. linked `.git` files), or local `.buzzwords/project.yaml` marker; isolates state, parking, telemetry, and overlay indexes under `projects/<projectKey>/` with `SHADOWED_BY_PROJECT` diagnostics and zero writes inside plugin folders.
+- **Unified discovery model:** Supports `aliases` (exact labels), `signals` (weaker symptom/discovery phrases that never unlock `niche` gates), indexed multi-valued `facets` (`--tech`, `--concern`, `--intent`, `--artifact`, `--env`), punctuation-safe technical tokenization (`C++`, `C#`, `.NET`, `Node.js`, `RxJS`, `@angular/core`, `HTTP/2`), safe array/prose parsing, and `AMBIGUOUS_REFERENCE` diagnostics.
 - **Spec-exact compiler & lint:** Strict closed-list diagnostics (`INVALID_TYPE`, `INVALID_KIND`, `INVALID_PRIORITY`, `INVALID_APPLICABILITY`, `INVALID_STATUS`), `deprecated: true` support, per-kind schema fields (§3.6), bidirectional `kind: decision` conflict resolution (§19.3), split-domain merging (§20), and `buzzwords lint`.
-- **Precise retrieval & honest budgets:** Evidence-only `minScore`, exact-match gate for `niche` entries, word-boundary triggers/negative triggers, post-truncation `emittedUids`, adaptive soft/hard token caps, progressive disclosure (`buzzwords expand`), and minimal zero-PII traces (`buzzwords trace`, `buzzwords feedback`).
-- **Optional System 1 assist (`gemini-decision-2`):** Default off (`decision.enabled: false`). Single-pass batched entry scoring (`<=60` entries), candidate re-ranking, and post-privacy-check generalizability screening with fail-open fallback.
+- **Honest budgets & evaluation:** Final emitted delivery accounting (`deliveredFullUids` / `deliveredReferenceUids` / `deferredUids`), first-entry soft overflow, rich `buzzwords expand` (kind fields + provenance + Markdown body), offline vs. opt-in `--semantic` `eval` (`not_run` reporting, full TP+TN dormancy accuracy), and minimal zero-PII traces (`buzzwords trace`, `buzzwords feedback`).
+- **Optional System 1 assist (`gemini-decision-2`):** Default off (`decision.enabled: false`). Configurable `maxRouteCandidates` / `rerankPoolSize`, pre-truncation reranking, post-semantic edge/minimum promotion, and `changedMembership` vs. `changedOrder` trace tracking.
 
 ## Prerequisites
 
@@ -52,9 +52,10 @@ node plugin/bin/buzzwords.mjs eval framework/tests/fixtures/eval/retrieval-eval.
 
 | Path | Role |
 |---|---|
-| [plugin/](plugin/buzzwords.config.yaml) | Self-contained installable plugin (`v0.3.0`): generated host manifests, `bin/buzzwords.mjs`, `buzzwords.config.yaml`, `skills/buzzwords/SKILL.md`, and `sources/`. |
+| [plugin/](plugin/buzzwords.config.yaml) | Self-contained Agent Plugins `1.1.0` & Claude Code plugin (`v0.4.0`): manifests, `bin/buzzwords.mjs`, config, `skills/buzzwords/SKILL.md`, and `sources/`. |
+| [plugin-antigravity/](plugin-antigravity/buzzwords.config.yaml) | Self-contained native Antigravity IDE plugin (`v0.4.0`): `plugin.json`, named-hook `hooks.json`, synced bundle/config/skill/sources. |
 | `.claude-plugin/marketplace.json` | Generated Claude Code marketplace descriptor pointing at `./plugin`. |
-| [framework/](framework/README.md) | Development TypeScript engine, generators, offline checks, synthetic fixtures, eval baselines, and Vitest suite. |
+| [framework/](framework/README.md) | Development TypeScript engine, generators, offline checks, synthetic fixtures, staged 24-entry seed corpus, eval baselines, and Vitest suite. |
 | [spec/](spec/FOUNDATION.md) | Normalized Foundation Spec (`v1.1`, `§0`–`§20`), progressive-disclosure `chunks/`, `yaml/` templates/schemas, and `txt/` references. |
-| [CHANGELOG.md](CHANGELOG.md) | Release history through `v0.3.0`. |
+| [CHANGELOG.md](CHANGELOG.md) | Release history through `v0.4.0`. |
 | [LICENSE](LICENSE) | MIT license (`Copyright (c) 2026 Sai Jyothi Kumar`). |

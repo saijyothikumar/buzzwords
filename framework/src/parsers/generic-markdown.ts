@@ -54,6 +54,7 @@ export const genericMarkdownParser: FormatParser = {
       status,
       summary,
       aliases: toStringArray(fm.data.aliases),
+      signals: toStringArray(fm.data.signals),
       tags: toStringArray(fm.data.tags),
       facets: {},
       minimums: [],

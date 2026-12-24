@@ -1,0 +1,5 @@
+id: security
+title: Security & Access Control
+description: Resource-level authorization, row-level security, SQL parameterization, input validation, and fail-secure defaults.
+triggers: [security, auth, authz, authorization, rls, tenant, permission, owasp, injection, sqli, secret, boundary]
+negativeTriggers: [css animation, focus ring, trackby]

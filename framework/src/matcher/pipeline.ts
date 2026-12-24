@@ -3,9 +3,15 @@ import {
   rerankCandidatesWithDecisionDetailed,
   scoreEntriesWithDecisionDetailed,
 } from "../decision/gemini-decision.js";
-import { matchQuery, type MatchResult } from "./matcher.js";
+import {
+  attachRelatedEdges,
+  computeEntryAndRequiredMinimums,
+  matchQuery,
+  promoteFamilyMinimums,
+  type MatchResult,
+} from "./matcher.js";
 import type { ResolvedBuzzwordsConfig } from "../schemas/config.js";
-import type { CompiledGraph } from "../schemas/graph.js";
+import type { CompiledGraph, GraphNode } from "../schemas/graph.js";
 import {
   createTraceId,
   sanitizeReasonCode,
@@ -30,25 +36,6 @@ export interface SelectionWithTrace {
   trace: SelectionTrace;
 }
 
-function computeRequiredMinimums(
-  graph: CompiledGraph,
-  matches: MatchResult["matches"],
-): string[] {
-  const minimumsSet = new Set<string>();
-  const familyNodes = new Map(
-    graph.nodes.filter((n) => n.type === "family").map((n) => [`${n.domain}:${n.slug}`, n]),
-  );
-  for (const m of matches) {
-    if (m.node.family) {
-      const fam = familyNodes.get(`${m.node.domain}:${m.node.family}`);
-      if (fam) {
-        for (const min of fam.minimums) minimumsSet.add(min);
-      }
-    }
-  }
-  return [...minimumsSet].sort();
-}
-
 function buildRankings(matches: MatchResult["matches"]): RankingTuple[] {
   return matches.slice(0, 15).map((m, idx) => [
     m.node.uid,
@@ -58,26 +45,46 @@ function buildRankings(matches: MatchResult["matches"]): RankingTuple[] {
   ]);
 }
 
+function diffSets(before: string[], after: string[]): { changedMembership: boolean; changedOrder: boolean } {
+  const bSet = new Set(before);
+  const aSet = new Set(after);
+  const changedMembership = before.length !== after.length || [...bSet].some((id) => !aSet.has(id));
+  const changedOrder = before.join(",") !== after.join(",");
+  return { changedMembership, changedOrder };
+}
+
 export async function runSelectionWithTrace(
   graph: CompiledGraph,
   prompt: string,
   config: ResolvedBuzzwordsConfig,
+  facets?: Record<string, string[]>,
 ): Promise<SelectionWithTrace> {
   const start = performance.now();
   const traceId = createTraceId();
+  const rerankActive = config.decision.enabled && config.decision.useFor.reranking;
+  const maxItems = config.selection.maxChecklistItems;
+  const discoveryMaxItems = rerankActive
+    ? Math.max(maxItems, config.decision.rerankPoolSize ?? 50)
+    : maxItems;
 
   const match = matchQuery(graph, prompt, {
-    maxItems: config.selection.maxChecklistItems,
+    maxItems: discoveryMaxItems,
     minScore: config.selection.minScore,
     includeDomains: config.selection.includeDomains,
     excludeDomains: config.selection.excludeDomains,
     includeExperimental: config.selection.includeExperimental,
+    facets,
   });
 
   const excludedSet = new Set(match.excluded.map((e) => e.domain.toLowerCase()));
   const eligibleDomains = graph.domains
     .map((d) => d.id)
     .filter((id) => !excludedSet.has(id.toLowerCase()));
+
+  const isEligibleNode = (n: GraphNode): boolean =>
+    !excludedSet.has(n.domain.toLowerCase()) &&
+    n.type === "entry" &&
+    (n.status === "active" || (n.status === "experimental" && config.selection.includeExperimental));
 
   let strategy: TraceStrategy = "deterministic";
   let semantic: SemanticTraceMeta | undefined;
@@ -95,18 +102,16 @@ export async function runSelectionWithTrace(
 
   if (config.decision.enabled) {
     if (match.dormant && config.decision.useFor.routing) {
-      const candidateEntries = graph.nodes.filter(
-        (n) =>
-          !excludedSet.has(n.domain.toLowerCase()) &&
-          n.type === "entry" &&
-          (n.status === "active" || (n.status === "experimental" && config.selection.includeExperimental)),
-      );
+      const candidateEntries = graph.nodes.filter(isEligibleNode);
       if (candidateEntries.length > 0) {
         strategy = "hybrid-route";
         const scored = await scoreEntriesWithDecisionDetailed(
           config.decision,
           prompt,
           candidateEntries,
+          fetch,
+          process.env,
+          { maxCandidates: config.decision.maxRouteCandidates },
         );
         semantic = {
           status: scored.meta.status,
@@ -114,8 +119,12 @@ export async function runSelectionWithTrace(
           model: config.decision.model,
           durationMs: scored.meta.durationMs,
           inputTokens: scored.meta.inputTokens,
-          candidateCount: Math.min(candidateEntries.length, 60),
+          candidateCount: scored.meta.evaluatedCount ?? Math.min(candidateEntries.length, config.decision.maxRouteCandidates ?? 60),
+          eligibleCount: scored.meta.eligibleCount ?? candidateEntries.length,
+          evaluatedCount: scored.meta.evaluatedCount ?? 0,
           changedTopSet: false,
+          changedMembership: false,
+          changedOrder: false,
         };
         if (scored.meta.status === "unavailable" || scored.meta.status === "error") {
           outcome = "provider_unavailable";
@@ -128,27 +137,37 @@ export async function runSelectionWithTrace(
               reasons: [`semantic-route:${node.domain}`],
             }))
             .filter((m) => m.score >= config.selection.minScore)
+            .sort((a, b) => b.score - a.score);
+          const promoted = promoteFamilyMinimums(graph, picked, isEligibleNode, config.selection.minScore);
+          const finalMatches = [...picked, ...promoted]
             .sort((a, b) => b.score - a.score)
-            .slice(0, config.selection.maxChecklistItems);
-          if (picked.length > 0) {
-            match.matches = picked;
-            match.coveredDomains = [...new Set(picked.map((m) => m.node.domain))].sort();
-            match.requiredMinimums = computeRequiredMinimums(graph, match.matches);
+            .slice(0, maxItems);
+          if (finalMatches.length > 0) {
+            attachRelatedEdges(graph, finalMatches);
+            const mins = computeEntryAndRequiredMinimums(graph, finalMatches);
+            match.matches = finalMatches;
+            match.coveredDomains = [...new Set(finalMatches.map((m) => m.node.domain))].sort();
+            match.requiredMinimums = mins.requiredMinimums;
+            match.entryMinimums = mins.entryMinimums;
             match.dormant = false;
             outcome = "selected";
             semantic.changedTopSet = true;
+            semantic.changedMembership = true;
           }
         }
       } else {
-        semantic = { status: "skipped", reason: "no_eligible_entries" };
+        semantic = { status: "skipped", reason: "no_eligible_entries", eligibleCount: 0, evaluatedCount: 0 };
       }
     } else if (!match.dormant && config.decision.useFor.reranking && match.matches.length > 1) {
       strategy = "hybrid-rerank";
-      const beforeOrder = match.matches.map((m) => m.node.uid).join(",");
+      const beforeUids = match.matches.slice(0, maxItems).map((m) => m.node.uid);
       const reranked = await rerankCandidatesWithDecisionDetailed(
         config.decision,
         prompt,
         match.matches.map((m) => m.node),
+        fetch,
+        process.env,
+        { maxCandidates: config.decision.rerankPoolSize },
       );
       semantic = {
         status: reranked.meta.status,
@@ -156,22 +175,39 @@ export async function runSelectionWithTrace(
         model: config.decision.model,
         durationMs: reranked.meta.durationMs,
         inputTokens: reranked.meta.inputTokens,
-        candidateCount: match.matches.length,
+        candidateCount: reranked.meta.evaluatedCount ?? match.matches.length,
+        eligibleCount: reranked.meta.eligibleCount ?? match.matches.length,
+        evaluatedCount: reranked.meta.evaluatedCount ?? 0,
         changedTopSet: false,
+        changedMembership: false,
+        changedOrder: false,
       };
       if (reranked.meta.status === "unavailable" || reranked.meta.status === "error") {
         outcome = "degraded_provider_fallback";
+        match.matches = match.matches.slice(0, maxItems);
       } else if (reranked.scores) {
-        match.matches = match.matches
+        const rerankedPool = match.matches
           .map((m) => ({
             ...m,
             score: Number((m.score + (reranked.scores!.get(m.node.uid) ?? 0) * 3).toFixed(2)),
           }))
           .sort((a, b) => b.score - a.score);
-        const afterOrder = match.matches.map((m) => m.node.uid).join(",");
-        semantic.changedTopSet = beforeOrder !== afterOrder;
+        match.matches = rerankedPool.slice(0, maxItems);
+        const mins = computeEntryAndRequiredMinimums(graph, match.matches);
+        match.coveredDomains = [...new Set(match.matches.map((m) => m.node.domain))].sort();
+        match.requiredMinimums = mins.requiredMinimums;
+        match.entryMinimums = mins.entryMinimums;
+        attachRelatedEdges(graph, match.matches);
+        const afterUids = match.matches.map((m) => m.node.uid);
+        const delta = diffSets(beforeUids, afterUids);
+        semantic.changedMembership = delta.changedMembership;
+        semantic.changedOrder = delta.changedOrder;
+        semantic.changedTopSet = delta.changedMembership || delta.changedOrder;
+      } else {
+        match.matches = match.matches.slice(0, maxItems);
       }
     } else {
+      match.matches = match.matches.slice(0, maxItems);
       semantic = { status: "skipped", reason: match.dormant ? "routing_disabled" : "single_or_rerank_disabled" };
     }
   }
@@ -194,8 +230,9 @@ export async function runSelection(
   graph: CompiledGraph,
   prompt: string,
   config: ResolvedBuzzwordsConfig,
+  facets?: Record<string, string[]>,
 ): Promise<MatchResult> {
-  return (await runSelectionWithTrace(graph, prompt, config)).match;
+  return (await runSelectionWithTrace(graph, prompt, config, facets)).match;
 }
 
 export function formatSelection(

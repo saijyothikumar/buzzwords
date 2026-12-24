@@ -1,3 +1,4 @@
 # Generated host manifests and bundle are byte-compared in CI.
 plugin/** text eol=lf
+plugin-antigravity/** text eol=lf
 .claude-plugin/** text eol=lf

@@ -1,5 +1,7 @@
-export type HostId = "claude-code" | "agent-plugins-1.1";
-export type HostHookEvent = "SessionStart" | "UserPromptSubmit" | "Stop";
+import { resolveCliDataDir } from "../config/runtime-paths.js";
+
+export type HostId = "claude-code" | "agent-plugins-1.1" | "antigravity";
+export type HostHookEvent = "SessionStart" | "UserPromptSubmit" | "PreInvocation" | "Stop";
 
 export type HostHookResult =
   | { kind: "none" }
@@ -12,20 +14,54 @@ export interface ParsedHostInput {
   sessionId: string;
   cwd: string;
   hasExplicitCwd: boolean;
+  workspaceRoot?: string;
   prompt: string;
+  invocationNum?: number;
   continuationActive: boolean;
 }
 
 export function isHostId(value: unknown): value is HostId {
-  return value === "claude-code" || value === "agent-plugins-1.1";
+  return value === "claude-code" || value === "agent-plugins-1.1" || value === "antigravity";
 }
 
 export function isHookEvent(value: unknown): value is HostHookEvent {
-  return value === "SessionStart" || value === "UserPromptSubmit" || value === "Stop";
+  return value === "SessionStart" || value === "UserPromptSubmit" || value === "PreInvocation" || value === "Stop";
 }
 
-export function parseHookInput(event: HostHookEvent, raw: unknown): ParsedHostInput {
+export function parseHookInput(
+  event: HostHookEvent,
+  raw: unknown,
+  host?: HostId,
+): ParsedHostInput {
   const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const isAgy = host === "antigravity" || event === "PreInvocation";
+
+  if (isAgy) {
+    const wsPaths = Array.isArray(obj.workspacePaths)
+      ? obj.workspacePaths.filter((p): p is string => typeof p === "string" && p.trim().length > 0)
+      : [];
+    const workspaceRoot = wsPaths[0];
+    const hasExplicitCwd = typeof obj.cwd === "string" && obj.cwd.trim().length > 0;
+    const cwd = hasExplicitCwd ? (obj.cwd as string) : workspaceRoot ?? process.cwd();
+    const sessionId =
+      typeof obj.conversationId === "string" && obj.conversationId.trim()
+        ? obj.conversationId
+        : "unknown";
+    const prompt = typeof obj.lastUserInput === "string" ? obj.lastUserInput : "";
+    const invocationNum = typeof obj.invocationNum === "number" ? obj.invocationNum : undefined;
+    const continuationActive = obj.continuationActive === true;
+    return {
+      event,
+      sessionId,
+      cwd,
+      hasExplicitCwd: hasExplicitCwd || Boolean(workspaceRoot),
+      workspaceRoot,
+      prompt,
+      invocationNum,
+      continuationActive,
+    };
+  }
+
   const sessionId = typeof obj.session_id === "string" && obj.session_id.trim() ? obj.session_id : "unknown";
   const hasExplicitCwd = typeof obj.cwd === "string" && obj.cwd.trim().length > 0;
   const cwd = hasExplicitCwd ? (obj.cwd as string) : process.cwd();
@@ -43,6 +79,10 @@ export function parseHookInput(event: HostHookEvent, raw: unknown): ParsedHostIn
 }
 
 export function hostDataDir(host: HostId, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (host === "antigravity") {
+    const val = env.PLUGIN_DATA?.trim();
+    return val ? val : resolveCliDataDir(env);
+  }
   const key = host === "claude-code" ? "CLAUDE_PLUGIN_DATA" : "PLUGIN_DATA";
   const val = env[key]?.trim();
   return val ? val : undefined;
@@ -54,6 +94,20 @@ export function encodeHookResult(host: HostId, event: HostHookEvent, result: Hos
   if (result.kind === "context") {
     const text = result.text.trim();
     if (!text) return "";
+    if (host === "antigravity") {
+      if (event === "SessionStart") {
+        return JSON.stringify({
+          injectSteps: [{ systemMessage: { systemMessage: text } }],
+        });
+      }
+      if (event === "PreInvocation") {
+        return JSON.stringify({
+          injectSteps: [{ systemMessage: { systemMessage: text } }],
+          terminationBehavior: "",
+        });
+      }
+      return "";
+    }
     if (event !== "SessionStart" && event !== "UserPromptSubmit") return "";
     if (host === "claude-code") {
       return JSON.stringify({
@@ -66,6 +120,9 @@ export function encodeHookResult(host: HostId, event: HostHookEvent, result: Hos
   if (result.kind === "continue") {
     const reason = result.reason.trim();
     if (!reason || event !== "Stop") return "";
+    if (host === "antigravity") {
+      return JSON.stringify({ decision: "continue", reason });
+    }
     if (host === "claude-code") {
       return JSON.stringify({
         hookSpecificOutput: { hookEventName: "Stop", additionalContext: reason },
@@ -76,7 +133,14 @@ export function encodeHookResult(host: HostId, event: HostHookEvent, result: Hos
 
   if (result.kind === "deny") {
     const reason = result.reason.trim();
-    if (!reason || event !== "UserPromptSubmit") return "";
+    if (!reason) return "";
+    if (host === "antigravity" && event === "PreInvocation") {
+      return JSON.stringify({
+        injectSteps: [{ errorMessage: { userMessage: reason } }],
+        terminationBehavior: "terminate",
+      });
+    }
+    if (event !== "UserPromptSubmit") return "";
     if (host === "claude-code") {
       return JSON.stringify({ decision: "block", reason });
     }

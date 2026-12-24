@@ -1,6 +1,6 @@
-# Buzzwords Framework (`v0.3.0`)
+# Buzzwords Framework (`v0.4.0`)
 
-Development package for the self-contained [../plugin/](../plugin/) artifact. Only `plugin/` is copied by Claude Code or Agent Plugins 1.1 hosts — no build or `npm install` runs on the user's machine.
+Development package for the self-contained [../plugin/](../plugin/) (Claude Code & Agent Plugins `1.1.0`) and [../plugin-antigravity/](../plugin-antigravity/) (Antigravity IDE) artifacts. No build or `npm install` runs on the user's machine.
 
 ## Quick Commands
 
@@ -12,7 +12,7 @@ npm run typecheck
 npm run build
 npm test
 npm run bundle         # writes ../plugin/bin/buzzwords.mjs
-npm run manifests      # writes 5 host JSON files from scripts/hosts.definition.mjs
+npm run manifests      # writes 7 host JSON files & syncs plugin-antigravity/ from scripts/hosts.definition.mjs
 npm run release        # build + test + bundle + manifests
 npm run release:check  # byte-exact freshness check for bundle & manifests
 npm run check:hosts    # offline schema validation + live dual-host subprocess checks
@@ -26,7 +26,7 @@ npm run bench:latency  # 2,000-entry hook latency benchmark
 | Path | Responsibility |
 |---|---|
 | `scripts/hosts.definition.mjs` | Single source of truth for generated host manifests (version read from `package.json`). |
-| `scripts/generate-manifests.mjs` | Generates `plugin/plugin.json`, `plugin/hooks.json`, `plugin/.claude-plugin/plugin.json`, `plugin/hooks/hooks.json`, and root `.claude-plugin/marketplace.json`. |
+| `scripts/generate-manifests.mjs` | Generates `plugin/` manifests, root `.claude-plugin/marketplace.json`, and `plugin-antigravity/` (with synced bundle/config/skill/sources). |
 | `scripts/bundle.mjs` | Deterministic single-file ESM bundle (`esbuild`) targeting Node 22 into `plugin/bin/buzzwords.mjs`. |
 | `scripts/checks/` | Offline vendored JSON schemas, `validate-hosts.mjs`, and `validate-install.mjs`. |
 | `src/hosts/` | Explicit `--host` wire layer (`wire.ts`, `run-hook.ts`, `hook-command.ts`); empty string `""` for no-op, loop guard, atomic once-per-session claim, 30-day marker pruning. |

@@ -27,7 +27,6 @@ function baseConfig(root: string): ResolvedBuzzwordsConfig {
       stateDir: path.join(root, ".state"),
       parkingDir: path.join(root, ".state/parking"),
       telemetryFile: path.join(root, ".state/telemetry.jsonl"),
-      activeChecklistFile: path.join(root, ".state/active-checklist.json"),
     },
   };
 }
@@ -74,7 +73,7 @@ describe("packaging, overlay & runtime paths", () => {
     const r1 = withRuntimePaths(cfg, { dataDir: data, projectDir: p1 });
     const r2 = withRuntimePaths(cfg, { dataDir: data, projectDir: p2 });
     expect(r1.resolvedPaths.indexDir).not.toBe(r2.resolvedPaths.indexDir);
-    expect(r1.resolvedPaths.stateDir).toBe(r2.resolvedPaths.stateDir);
+    expect(r1.resolvedPaths.stateDir).not.toBe(r2.resolvedPaths.stateDir);
     expect(withRuntimePaths(cfg, {}).resolvedPaths.indexDir).toBe(cfg.resolvedPaths.indexDir);
   });
 

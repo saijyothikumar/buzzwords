@@ -1,5 +1,5 @@
 import { formatMicroChecklistDetailed } from "../checklist/formatter.js";
-import { compileGraph, loadCompiledGraph } from "../graph/compiler.js";
+import { compileWithConfig, loadCompiledGraph } from "../graph/compiler.js";
 import { buildStopHarvestDirective } from "../harvester/harvester.js";
 import { runSelectionWithTrace } from "../matcher/pipeline.js";
 import type { ResolvedBuzzwordsConfig } from "../schemas/config.js";
@@ -10,13 +10,7 @@ import type {
 import { hashSessionId, recordTelemetry } from "../telemetry/logger.js";
 
 function getFreshGraph(config: ResolvedBuzzwordsConfig, fastCheck = false) {
-  return compileGraph({
-    sourcesDir: config.resolvedPaths.sourcesDir,
-    projectSourcesDir: config.resolvedPaths.projectSourcesDir,
-    indexDir: config.resolvedPaths.indexDir,
-    overrides: config.parsers.overrides,
-    fastCheck,
-  }).graph;
+  return compileWithConfig(config, { fastCheck }).graph;
 }
 
 export async function handleHookEvent(
@@ -73,7 +67,7 @@ export async function handleHookEvent(
           emittedUids: formatted?.emittedUids ?? [],
           omittedCount: formatted?.omittedCount ?? 0,
           estimatedTokens: formatted?.estimatedTokens ?? 0,
-          coveredDomains: match.coveredDomains,
+          coveredDomains: formatted?.deliveredDomains ?? [],
           missingTermCount: match.missingCategories.length,
           rankings: trace.rankings,
           ...(trace.semantic ? { semantic: trace.semantic } : {}),

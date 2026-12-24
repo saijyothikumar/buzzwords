@@ -1,0 +1,25 @@
+{
+  "buzzwords": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node bin/buzzwords.mjs hook --host antigravity SessionStart",
+        "timeout": 15
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node bin/buzzwords.mjs hook --host antigravity PreInvocation",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node bin/buzzwords.mjs hook --host antigravity Stop",
+        "timeout": 10
+      }
+    ]
+  }
+}

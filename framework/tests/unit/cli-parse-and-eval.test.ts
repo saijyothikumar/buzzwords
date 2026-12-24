@@ -29,7 +29,8 @@ describe("CLI parseArgs & unified eval runner", () => {
       const report = evaluateSuite(graph, suite);
       expect(report.lexical.total).toBe(17);
       expect(report.semantic.total).toBe(3);
-      expect(report.expectedRecall.total).toBe(20);
+      expect(report.semantic.notRun).toBe(3);
+      expect(report.expectedRecall.total).toBe(17);
       expect(report.noise.totalReturned).toBeGreaterThan(0);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

@@ -10,17 +10,6 @@ export const HookEventNameSchema = z.enum([
 
 export type HookEventName = z.infer<typeof HookEventNameSchema>;
 
-export const HarnessAdapterNameSchema = z.enum([
-  "auto",
-  "agent-plugins-1.1",
-  "claude-code",
-  "cursor",
-  "antigravity",
-  "generic",
-]);
-
-export type HarnessAdapterName = z.infer<typeof HarnessAdapterNameSchema>;
-
 export const ParserNameSchema = z.enum([
   "family-table",
   "frontmatter-node",
@@ -49,11 +38,6 @@ export const BuzzwordsConfigSchema = z.object({
       // Local dev defaults only; installed hosts write to PLUGIN_DATA / CLAUDE_PLUGIN_DATA.
       indexDir: z.string().min(1).default("./.state/index"),
       stateDir: z.string().min(1).default("./.state"),
-    })
-    .prefault({}),
-  harness: z
-    .object({
-      adapter: HarnessAdapterNameSchema.default("auto"),
     })
     .prefault({}),
   hooks: z
@@ -113,6 +97,8 @@ export const BuzzwordsConfigSchema = z.object({
       apiKeyEnvVar: z.string().min(1).default("GEMINI_API_KEY"),
       confidenceThreshold: z.number().min(0).max(1).default(0.7),
       timeoutMs: z.number().int().min(100).max(10000).default(800),
+      maxRouteCandidates: z.number().int().min(1).max(500).default(60),
+      rerankPoolSize: z.number().int().min(1).max(500).default(50),
       useFor: z
         .object({
           routing: z.boolean().default(true),
@@ -126,9 +112,17 @@ export const BuzzwordsConfigSchema = z.object({
 
 export type BuzzwordsConfig = z.infer<typeof BuzzwordsConfigSchema>;
 
+export interface ProjectScope {
+  root?: string;
+  key?: string;
+  mode: "explicit" | "git-worktree" | "marker" | "unbound";
+  overlayDir?: string;
+}
+
 export interface ResolvedBuzzwordsConfig extends BuzzwordsConfig {
   configPath: string;
   baseDir: string;
+  projectScope?: ProjectScope;
   resolvedPaths: {
     sourcesDir: string;
     projectSourcesDir?: string;
@@ -136,6 +130,5 @@ export interface ResolvedBuzzwordsConfig extends BuzzwordsConfig {
     stateDir: string;
     parkingDir: string;
     telemetryFile: string;
-    activeChecklistFile: string;
   };
 }

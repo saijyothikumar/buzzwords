@@ -2,6 +2,26 @@
 
 All notable changes to Buzzwords are documented in this file.
 
+## [0.4.0] - 2026-12-23
+
+### Foundation Fixes & Config Cleanup
+- Centralized `compileWithConfig` across CLI (`build`, `match`, `expand`, `lint`, `eval`, `probe`) and hooks with `--project-root <workspace>` so CLI and hook paths share identical overlay views and `layer` provenance.
+- Fixed delivery accounting in `checklist/formatter.ts` so `coveredDomains` and `requiredMinimums` reflect only actually delivered entries; added `candidateUids`, `selectedUids`, `deliveredFullUids`, `deliveredReferenceUids`, `deferredUids`, `deliveredDomains`, and `deliveredMinimums`; allowed first-entry soft overflow without truncating labels into fake delivered items.
+- Split `eval` into deterministic offline mode (reporting unexecuted `requires: semantic` cases as `not_run`) and opt-in live `--semantic` mode (`evaluateSuiteSemantic`); fixed `dormancyAccuracy` to cover both expected-dormant and expected-non-dormant cases plus `emittedCoverage` and `missingDependencies`.
+- Updated `matcher/pipeline.ts` and `decision/gemini-decision.ts` to rerank over `rerankPoolSize` *before* `maxChecklistItems` truncation, disclose `eligibleCount` vs. `evaluatedCount` beyond `maxRouteCandidates` (default 60), attach `relatedEdges` and promote family minimum definitions on semantic routes, and separate `changedMembership` from `changedOrder`.
+- Expanded `buzzwords expand` text output to print all kind-specific fields, provenance, `layer`, signals, facets, and the canonical Markdown body.
+- Removed dead `activeChecklistFile` and unused `harness.adapter` config fields; wired `hooks.timeoutMs` into hook stdin reading.
+
+### Project Isolation, Knowledge Model & Antigravity Host
+- Added `resolveProjectScope` (`config/runtime-paths.ts`): explicit `--project-root` -> Git working-tree root (supporting linked worktrees via `.git` file) -> local `.buzzwords/project.yaml` marker -> unbound fallback; isolates state/parking/telemetry and overlay indexes under `projects/<projectKey>/` using canonical realpath SHA-256 keys (no ancestor overlay leakage into unrelated non-Git folders); updated `SKILL.md` commands to pass `--project-root`.
+- Hardened `toStringArray` (string-only, trimmed, stable case-insensitive dedupe preserving casing) and added `toStatementArray` to preserve commas inside decision branch prose.
+- Added `signals` (weaker discovery evidence that never unlocks the `niche` exact-match gate), indexed shared `facets` across all nodes with CLI flags (`--tech`, `--concern`, `--intent`, `--artifact`, `--env`), upgraded `tokenizeText` to preserve `C++`, `C#`, `.NET`, `Node.js`, `RxJS`, `@angular/core`, and `HTTP/2`, and emitted `AMBIGUOUS_REFERENCE` instead of silently picking the first cross-domain match.
+- Added `--host antigravity` wire support (`SessionStart`, `PreInvocation` debounced to `invocationNum === 0`, `Stop`, camelCase protojson stdin, strict `injectSteps` output) and generated sibling `plugin-antigravity/` (with relative `node bin/buzzwords.mjs` commands) alongside `plugin/`.
+
+### Seed Corpus & Eval Suites
+- Staged 24 reviewed entries in `framework/tests/fixtures/eval/seed-corpus/` (`frontend` 5, `api` 5, `database` 5, `security` 4, `reporting` 5) with dev (`seed-dev.yaml`), held-out (`seed-heldout.yaml`), and `scripts/eval-seed.mjs` (0 lint errors/warnings; shipped `plugin/sources/` stays clean).
+- Refined `STOP_WORDS` after testing the 24-entry corpus to drop noisy prompt filler verbs (`fix`, `change`, `add`, `show`, etc.), keeping 100% recall across dev and held-out suites.
+
 ## [0.3.0] - 2026-12-22
 
 ### Packaging & Dual-Host Architecture

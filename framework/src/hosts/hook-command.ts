@@ -16,7 +16,6 @@ export async function runHostHookCommand(argv: string[]): Promise<void> {
   const hostRaw = readFlagValue(argv, "--host");
   const configPath = readFlagValue(argv, "--config");
   const eventRaw = argv[argv.length - 1];
-  const stdinText = await readStdin(1000);
 
   if (!isHostId(hostRaw) || !isHookEvent(eventRaw)) {
     process.stderr.write(`buzzwords hook: invalid host (${String(hostRaw)}) or event (${String(eventRaw)})\n`);
@@ -33,6 +32,7 @@ export async function runHostHookCommand(argv: string[]): Promise<void> {
     return;
   }
 
+  const stdinText = await readStdin(Math.min(config.hooks.timeoutMs, 5000));
   const output = await runHook(hostRaw, eventRaw, stdinText, config);
   if (output) {
     process.stdout.write(`${output}\n`);

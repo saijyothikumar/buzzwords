@@ -6,9 +6,10 @@ import { parse as parseYaml } from "yaml";
 import { formatAuditSkeleton } from "./checklist/formatter.js";
 import { loadConfig } from "./config/loader.js";
 import { resolveCliDataDir, withRuntimePaths } from "./config/runtime-paths.js";
-import { evaluateSuite } from "./eval/runner.js";
+import { evaluateSuite, evaluateSuiteSemantic } from "./eval/runner.js";
 import { checkGeneralizabilityWithDecision } from "./decision/gemini-decision.js";
-import { compileGraph, loadCompiledGraph } from "./graph/compiler.js";
+import { compileWithConfig, loadCompiledGraph } from "./graph/compiler.js";
+import { extractFrontmatter } from "./parsers/types.js";
 import { checkGeneralizability, checkPrivacy, stageHarvestCandidate } from "./harvester/harvester.js";
 import { isHostHookInvocation, runHostHookCommand } from "./hosts/hook-command.js";
 import { formatSelection, runSelection } from "./matcher/pipeline.js";
@@ -22,7 +23,7 @@ import {
   type FeedbackVerdict,
 } from "./telemetry/logger.js";
 
-const BOOLEAN_FLAGS = new Set(["json", "force", "check", "strict", "deterministic", "help"]);
+const BOOLEAN_FLAGS = new Set(["json", "force", "check", "strict", "deterministic", "semantic", "help"]);
 
 export function parseArgs(argv: string[]): {
   command: string;
@@ -71,13 +72,24 @@ async function main(): Promise<void> {
 
   const { command, positionals, flags } = parseArgs(argv);
   const configPath = typeof flags.config === "string" ? flags.config : undefined;
+  const projectRootFlag = typeof flags["project-root"] === "string" ? flags["project-root"] : undefined;
   const asJson = Boolean(flags.json);
   const baseConfig = loadConfig(configPath);
   const isBundled = path.basename(fileURLToPath(import.meta.url)) === "buzzwords.mjs";
+  const projectDir = projectRootFlag ? path.resolve(projectRootFlag) : process.cwd();
   const config =
     !configPath && (Boolean(process.env.BUZZWORDS_DATA?.trim()) || isBundled)
-      ? withRuntimePaths(baseConfig, { dataDir: resolveCliDataDir(), projectDir: process.cwd() })
-      : baseConfig;
+      ? withRuntimePaths(baseConfig, {
+          dataDir: resolveCliDataDir(),
+          projectDir,
+          explicitProjectRoot: projectRootFlag ? path.resolve(projectRootFlag) : undefined,
+        })
+      : projectRootFlag
+        ? withRuntimePaths(baseConfig, {
+            projectDir,
+            explicitProjectRoot: path.resolve(projectRootFlag),
+          })
+        : baseConfig;
 
   try {
     await runCommand(command, positionals, flags, asJson, config);
@@ -105,6 +117,7 @@ async function runCommand(
         sourcesDirExists: fs.existsSync(config.resolvedPaths.sourcesDir),
         sourcesDir: config.resolvedPaths.sourcesDir,
         projectSourcesDir: config.resolvedPaths.projectSourcesDir ?? null,
+        projectScope: config.projectScope ?? { mode: "unbound" },
         indexDir: config.resolvedPaths.indexDir,
         stateDir: config.resolvedPaths.stateDir,
         indexPresent: Boolean(graph),
@@ -122,12 +135,7 @@ async function runCommand(
 
     case "build": {
       const force = Boolean(flags.force);
-      const result = compileGraph({
-        sourcesDir: config.resolvedPaths.sourcesDir,
-        indexDir: config.resolvedPaths.indexDir,
-        overrides: config.parsers.overrides,
-        force,
-      });
+      const result = compileWithConfig(config, { force });
       if (asJson) {
         console.log(JSON.stringify({ skipped: result.skipped, meta: result.graph.meta, diagnostics: result.graph.diagnostics }, null, 2));
       } else {
@@ -146,12 +154,25 @@ async function runCommand(
         process.exitCode = 1;
         return;
       }
-      const graph = compileGraph({
-        sourcesDir: config.resolvedPaths.sourcesDir,
-        indexDir: config.resolvedPaths.indexDir,
-        overrides: config.parsers.overrides,
-      }).graph;
-      const match = await runSelection(graph, query, config);
+      const graph = compileWithConfig(config).graph;
+      const facetFilters: Record<string, string[]> = {};
+      const addFacetFlag = (flagName: string, facetKey: string) => {
+        const val = flags[flagName];
+        if (typeof val === "string" && val.trim()) {
+          facetFilters[facetKey] = val.split(",").map((s) => s.trim()).filter(Boolean);
+        }
+      };
+      addFacetFlag("tech", "technologies");
+      addFacetFlag("concern", "concerns");
+      addFacetFlag("intent", "intents");
+      addFacetFlag("artifact", "artifacts");
+      addFacetFlag("env", "environments");
+      const match = await runSelection(
+        graph,
+        query,
+        config,
+        Object.keys(facetFilters).length > 0 ? facetFilters : undefined,
+      );
       if (asJson) {
         console.log(JSON.stringify(match, null, 2));
       } else {
@@ -173,11 +194,7 @@ async function runCommand(
         process.exitCode = 1;
         return;
       }
-      const graph = compileGraph({
-        sourcesDir: config.resolvedPaths.sourcesDir,
-        indexDir: config.resolvedPaths.indexDir,
-        overrides: config.parsers.overrides,
-      }).graph;
+      const graph = compileWithConfig(config).graph;
       const needle = target.toLowerCase();
       const matches = graph.nodes.filter(
         (n) =>
@@ -190,8 +207,28 @@ async function runCommand(
         process.exitCode = 1;
         return;
       }
+      const readNodeBody = (relPath: string, layer?: "plugin" | "project"): string | undefined => {
+        const roots =
+          layer === "project"
+            ? [config.resolvedPaths.projectSourcesDir, config.resolvedPaths.sourcesDir]
+            : [config.resolvedPaths.sourcesDir, config.resolvedPaths.projectSourcesDir];
+        for (const root of roots) {
+          if (!root) continue;
+          const resolvedRoot = path.resolve(root);
+          const candidate = path.resolve(resolvedRoot, relPath);
+          if (!candidate.startsWith(resolvedRoot + path.sep) && candidate !== resolvedRoot) continue;
+          if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) continue;
+          const raw = fs.readFileSync(candidate, "utf8");
+          if (candidate.toLowerCase().endsWith(".md") || candidate.toLowerCase().endsWith(".markdown")) {
+            return extractFrontmatter(raw).body.trim() || undefined;
+          }
+          return raw.trim() || undefined;
+        }
+        return undefined;
+      };
       const expanded = matches.map((node) => ({
         node,
+        body: readNodeBody(node.filePath, node.layer),
         outgoing: graph.edges.filter((e) => e.from === node.uid),
         incoming: graph.edges.filter((e) => e.to === node.uid),
         inactiveWarning:
@@ -207,21 +244,50 @@ async function runCommand(
         const n = item.node;
         const lines = [
           `### \`${n.uid}\` — ${n.name}`,
-          `- Status: ${n.status} | Priority: ${n.priority}${n.applicability ? ` | Applicability: ${n.applicability}` : ""} | Kind: ${n.kind}`,
+          `- Status: ${n.status} | Priority: ${n.priority}${n.applicability ? ` | Applicability: ${n.applicability}` : ""} | Kind: ${n.kind}${n.layer ? ` | Layer: ${n.layer}` : ""}`,
         ];
         if (item.inactiveWarning) lines.push(`- WARNING: ${item.inactiveWarning}`);
         if (n.summary) lines.push(`- Summary: ${n.summary}`);
         if (n.scope) lines.push(`- Scope: ${n.scope}`);
+        if (n.when) lines.push(`- When: ${n.when}`);
+        if (n.then) lines.push(`- Then: ${n.then}`);
+        if (n.unless) lines.push(`- Unless: ${n.unless}`);
+        if (n.branches) {
+          if (n.branches.if.length > 0) lines.push(`- If: ${n.branches.if.join("; ")}`);
+          if (n.branches.then.length > 0) lines.push(`- Then: ${n.branches.then.join("; ")}`);
+          if (n.branches.else.length > 0) lines.push(`- Else: ${n.branches.else.join("; ")}`);
+        }
+        if (n.problem) lines.push(`- Problem: ${n.problem}`);
+        if (n.context) lines.push(`- Context: ${n.context}`);
+        if (n.solution) lines.push(`- Solution: ${n.solution}`);
+        if (n.outcome) lines.push(`- Outcome: ${n.outcome}`);
+        if (n.measure) lines.push(`- Measure: ${n.measure}${n.target ? ` (target: ${n.target})` : ""}${n.window ? ` [${n.window}]` : ""}`);
+        if (n.items && n.items.length > 0) {
+          for (const it of n.items) {
+            lines.push(`- Item${it.id ? ` \`${it.id}\`` : ""}: ${it.check}${it.severity ? ` (${it.severity})` : ""}`);
+          }
+        }
         if (n.effect) lines.push(`- Effect: ${n.effect}`);
         if (n.fallback) lines.push(`- Fallback: ${n.fallback}`);
         if (n.aliases.length > 0) lines.push(`- Aliases: ${n.aliases.join(", ")}`);
+        if (n.signals && n.signals.length > 0) lines.push(`- Signals: ${n.signals.join(", ")}`);
+        if (Object.keys(n.facets).length > 0) {
+          lines.push(`- Facets: ${Object.entries(n.facets).map(([k, v]) => `${k}=[${v.join(", ")}]`).join("; ")}`);
+        }
+        if (n.tags.length > 0) lines.push(`- Tags: ${n.tags.join(", ")}`);
+        if (n.source?.url || n.source?.license) {
+          lines.push(`- Provenance: ${[n.source.license, n.source.url, n.source.fetched].filter(Boolean).join(" · ")}`);
+        }
         if (item.outgoing.length > 0) {
           lines.push(`- Outgoing: ${item.outgoing.map((e) => `${e.type} -> ${e.to}`).join("; ")}`);
         }
         if (item.incoming.length > 0) {
           lines.push(`- Incoming: ${item.incoming.map((e) => `${e.from} -> ${e.type}`).join("; ")}`);
         }
-        lines.push(`- Source: ${n.filePath}:${n.lineStart}`);
+        lines.push(`- Source: ${n.filePath}:${n.lineStart}${n.layer ? ` (${n.layer})` : ""}`);
+        if (item.body) {
+          lines.push("", item.body);
+        }
         console.log(lines.join("\n"));
       }
       return;
@@ -278,11 +344,7 @@ async function runCommand(
     }
 
     case "lint": {
-      const graph = compileGraph({
-        sourcesDir: config.resolvedPaths.sourcesDir,
-        indexDir: config.resolvedPaths.indexDir,
-        overrides: config.parsers.overrides,
-      }).graph;
+      const graph = compileWithConfig(config).graph;
       const issues = [...graph.diagnostics];
       for (const node of graph.nodes) {
         if (!node.summary?.trim() && node.type === "entry") {
@@ -332,20 +394,26 @@ async function runCommand(
       const suite = ProbeSuiteSchema.parse(
         abs.toLowerCase().endsWith(".json") ? JSON.parse(rawText) : parseYaml(rawText),
       );
-      const graph = compileGraph({
-        sourcesDir: config.resolvedPaths.sourcesDir,
-        indexDir: config.resolvedPaths.indexDir,
-        overrides: config.parsers.overrides,
-      }).graph;
-      const report = evaluateSuite(graph, suite, {
-        maxItems: config.selection.maxChecklistItems,
-        minScore: config.selection.minScore,
-        includeDomains: config.selection.includeDomains,
-        excludeDomains: config.selection.excludeDomains,
-        includeExperimental: config.selection.includeExperimental,
-      });
+      const graph = compileWithConfig(config).graph;
+      const runSemantic = command === "eval" && Boolean(flags.semantic);
+      const report = runSemantic
+        ? await evaluateSuiteSemantic(graph, suite, config)
+        : evaluateSuite(graph, suite, {
+            maxItems: config.selection.maxChecklistItems,
+            minScore: config.selection.minScore,
+            includeDomains: config.selection.includeDomains,
+            excludeDomains: config.selection.excludeDomains,
+            includeExperimental: config.selection.includeExperimental,
+            format: {
+              maxItems: config.selection.maxChecklistItems,
+              maxTokens: config.selection.maxInjectedTokens,
+              softOverflowPct: config.selection.softOverflowPct,
+              hardMaxTokens: config.selection.hardMaxTokens,
+              detailLevel: config.selection.detailLevel,
+            },
+          });
       console.log(JSON.stringify(report, null, 2));
-      if (command === "probe" && report.all.passed < report.all.total) {
+      if (command === "probe" && report.all.passed < report.all.total - report.all.notRun) {
         process.exitCode = 1;
       }
       return;
@@ -382,7 +450,7 @@ async function runCommand(
         config.resolvedPaths.telemetryFile,
         Number.isFinite(limit) && limit > 0 ? limit : 20,
       );
-      console.log(JSON.stringify({ summary, recent }, null, 2));
+      console.log(JSON.stringify({ projectScope: config.projectScope ?? { mode: "unbound" }, summary, recent }, null, 2));
       return;
     }
 
@@ -409,7 +477,7 @@ async function runCommand(
         uid,
         verdict: verdict as FeedbackVerdict,
       });
-      console.log(JSON.stringify({ ok: true, traceId, uid, verdict }));
+      console.log(JSON.stringify({ ok: true, projectScope: config.projectScope ?? { mode: "unbound" }, traceId, uid, verdict }));
       return;
     }
 

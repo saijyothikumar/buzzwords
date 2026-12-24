@@ -8,6 +8,8 @@ export interface DecisionSettings {
   apiKeyEnvVar: string;
   confidenceThreshold: number;
   timeoutMs: number;
+  maxRouteCandidates?: number;
+  rerankPoolSize?: number;
   useFor: {
     routing: boolean;
     reranking: boolean;
@@ -55,6 +57,8 @@ export interface DecisionCallMeta {
   reason?: string;
   durationMs: number;
   inputTokens?: number;
+  eligibleCount?: number;
+  evaluatedCount?: number;
 }
 
 export interface DecisionCallResult {
@@ -206,11 +210,15 @@ export async function scoreEntriesWithDecisionDetailed(
   entries: GraphNode[],
   fetchImpl: typeof fetch = fetch,
   env: NodeJS.ProcessEnv = process.env,
+  options: { maxCandidates?: number } = {},
 ): Promise<{ scores: Map<string, number> | null; meta: DecisionCallMeta }> {
+  const eligibleCount = entries.length;
   if (!settings.enabled || !settings.useFor.routing || entries.length === 0) {
-    return { scores: null, meta: { status: "skipped", reason: "disabled_or_no_entries", durationMs: 0 } };
+    return { scores: null, meta: { status: "skipped", reason: "disabled_or_no_entries", durationMs: 0, eligibleCount, evaluatedCount: 0 } };
   }
-  const subset = entries.slice(0, 60);
+  const limit = Math.max(1, options.maxCandidates ?? settings.maxRouteCandidates ?? 60);
+  const subset = entries.slice(0, limit);
+  const evaluatedCount = subset.length;
   const questions: Record<string, DecisionQuestion> = {};
   subset.forEach((node, idx) => {
     questions[`e_${idx}`] = {
@@ -222,7 +230,7 @@ export async function scoreEntriesWithDecisionDetailed(
   if (!call.response) {
     return {
       scores: null,
-      meta: { status: call.status, reason: call.reason, durationMs: call.durationMs },
+      meta: { status: call.status, reason: call.reason, durationMs: call.durationMs, eligibleCount, evaluatedCount },
     };
   }
 
@@ -235,7 +243,7 @@ export async function scoreEntriesWithDecisionDetailed(
   });
   return {
     scores,
-    meta: { status: "invoked", durationMs: call.durationMs, inputTokens: call.inputTokens },
+    meta: { status: "invoked", durationMs: call.durationMs, inputTokens: call.inputTokens, eligibleCount, evaluatedCount },
   };
 }
 
@@ -245,11 +253,15 @@ export async function rerankCandidatesWithDecisionDetailed(
   candidates: GraphNode[],
   fetchImpl: typeof fetch = fetch,
   env: NodeJS.ProcessEnv = process.env,
+  options: { maxCandidates?: number } = {},
 ): Promise<{ scores: Map<string, number> | null; meta: DecisionCallMeta }> {
+  const eligibleCount = candidates.length;
   if (!settings.enabled || !settings.useFor.reranking || candidates.length === 0) {
-    return { scores: null, meta: { status: "skipped", reason: "disabled_or_no_candidates", durationMs: 0 } };
+    return { scores: null, meta: { status: "skipped", reason: "disabled_or_no_candidates", durationMs: 0, eligibleCount, evaluatedCount: 0 } };
   }
-  const subset = candidates.slice(0, 50);
+  const limit = Math.max(1, options.maxCandidates ?? settings.rerankPoolSize ?? 50);
+  const subset = candidates.slice(0, limit);
+  const evaluatedCount = subset.length;
   const questions: Record<string, DecisionQuestion> = {};
   subset.forEach((node, idx) => {
     questions[`c_${idx}`] = {
@@ -261,7 +273,7 @@ export async function rerankCandidatesWithDecisionDetailed(
   if (!call.response) {
     return {
       scores: null,
-      meta: { status: call.status, reason: call.reason, durationMs: call.durationMs },
+      meta: { status: call.status, reason: call.reason, durationMs: call.durationMs, eligibleCount, evaluatedCount },
     };
   }
 
@@ -272,7 +284,7 @@ export async function rerankCandidatesWithDecisionDetailed(
   });
   return {
     scores,
-    meta: { status: "invoked", durationMs: call.durationMs, inputTokens: call.inputTokens },
+    meta: { status: "invoked", durationMs: call.durationMs, inputTokens: call.inputTokens, eligibleCount, evaluatedCount },
   };
 }
 

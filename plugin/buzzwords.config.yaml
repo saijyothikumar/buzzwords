@@ -12,9 +12,6 @@ paths:
   indexDir: "./.state/index"
   stateDir: "./.state"
 
-harness:
-  adapter: "auto"
-
 hooks:
   mode: "advisory"
   timeoutMs: 5000

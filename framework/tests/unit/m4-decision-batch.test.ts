@@ -29,7 +29,6 @@ function makeConfig(tmp: string): ResolvedBuzzwordsConfig {
       stateDir: path.join(tmp, ".state"),
       parkingDir: path.join(tmp, ".state", "parking"),
       telemetryFile: path.join(tmp, ".state", "telemetry.jsonl"),
-      activeChecklistFile: path.join(tmp, ".state", "active-checklist.json"),
     },
   };
 }
@@ -70,7 +69,7 @@ describe("M4 single-pass batched entry scoring", () => {
     try {
       const res = await runSelectionWithTrace(graph, "primary banner link drifts toward the pointer", cfg);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(res.match.matches.map((m) => m.node.uid)).toEqual(["motion:BT-03"]);
+      expect(res.match.matches.map((m) => m.node.uid)).toEqual(["motion:BT-03", "motion:BT-01"]);
       expect(res.match.coveredDomains).toEqual(["motion"]);
       expect(res.match.requiredMinimums).toEqual(["BT-01"]);
       expect(res.trace.semantic?.status).toBe("invoked");
