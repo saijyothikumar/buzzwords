@@ -46,7 +46,7 @@ describe("packaging, overlay & runtime paths", () => {
     fs.mkdirSync(path.join(proj, ".git"), { recursive: true });
     fs.mkdirSync(nested, { recursive: true });
     fs.mkdirSync(overlay, { recursive: true });
-    expect(findProjectSources(nested, ".buzzwords/sources")).toBe(overlay);
+    expect(findProjectSources(nested, ".buzzwords/sources")).toBe(fs.realpathSync.native(overlay));
     expect(findProjectSources(nested, "")).toBeUndefined();
 
     const outer = makeTempDir();

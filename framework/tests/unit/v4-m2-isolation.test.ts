@@ -108,7 +108,7 @@ describe("v0.4.0 Milestone 2 root-keyed project isolation", () => {
       relOverlayDir: ".buzzwords/sources",
     });
     expect(byExplicit.mode).toBe("explicit");
-    expect(byExplicit.overlayDir).toBe(fs.realpathSync(overlay));
+    expect(byExplicit.overlayDir).toBe(fs.realpathSync.native(overlay));
 
     const byMarker = resolveProjectScope({
       projectDir: explicit,
