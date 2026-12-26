@@ -7,6 +7,7 @@ import { buildMatchResultFromActivation, evaluateActivation } from "./activation
 import {
   attachRelatedEdges,
   computeEntryAndRequiredMinimums,
+  matchesBoundaryPhrase,
   matchQuery,
   promoteFamilyMinimums,
   type MatchResult,
@@ -29,6 +30,7 @@ export interface SelectionTrace {
   outcome: TraceOutcome;
   durationMs: number;
   eligibleDomains: string[];
+  candidateUids: string[];
   rankings: RankingTuple[];
   semantic?: SemanticTraceMeta;
 }
@@ -80,6 +82,24 @@ export async function runSelectionWithTrace(
     : maxItems;
 
   let match: MatchResult;
+  let candidateUids: string[] = [];
+  let metaRefAbstainedUids = new Set<string>();
+  const includeSet = new Set(config.selection.includeDomains.map((d) => d.toLowerCase()));
+  const excludeSet = new Set(config.selection.excludeDomains.map((d) => d.toLowerCase()));
+  const preExcludedSet = new Set<string>();
+  for (const dom of graph.domains) {
+    const dk = dom.id.toLowerCase();
+    if ((includeSet.size > 0 && !includeSet.has(dk)) || excludeSet.has(dk)) {
+      preExcludedSet.add(dk);
+    }
+  }
+  const isNodeEligibleBase = (n: GraphNode): boolean =>
+    !preExcludedSet.has(n.domain.toLowerCase()) &&
+    n.type !== "family" &&
+    n.type !== "entrypoint" &&
+    n.type !== "index" &&
+    (n.status === "active" || (n.status === "experimental" && config.selection.includeExperimental));
+
   if (config.selection.strategy === "legacy") {
     match = matchQuery(graph, prompt, {
       maxItems: discoveryMaxItems,
@@ -89,6 +109,7 @@ export async function runSelectionWithTrace(
       includeExperimental: config.selection.includeExperimental,
       facets,
     });
+    candidateUids = match.matches.map((m) => m.node.uid);
   } else {
     const ranked = rankCandidates(graph, prompt, {
       ranker: "bm25f",
@@ -98,8 +119,7 @@ export async function runSelectionWithTrace(
       facets,
       candidateLimit: Math.max(discoveryMaxItems * 3, 30),
     });
-    const includeSet = new Set(config.selection.includeDomains.map((d) => d.toLowerCase()));
-    const excludeSet = new Set(config.selection.excludeDomains.map((d) => d.toLowerCase()));
+    candidateUids = ranked.map((c) => c.node.uid);
     const excluded: Array<{ domain: string; reason: string }> = [];
     const queryLower = prompt.toLowerCase();
     const softNegByDomain = new Map<string, string>();
@@ -110,7 +130,7 @@ export async function runSelectionWithTrace(
       } else if (excludeSet.has(dk)) {
         excluded.push({ domain: dom.id, reason: "in excludeDomains" });
       } else {
-        const negHit = dom.negativeTriggers.find((nt) => queryLower.includes(nt.toLowerCase()));
+        const negHit = dom.negativeTriggers.find((nt) => matchesBoundaryPhrase(queryLower, nt));
         if (negHit) softNegByDomain.set(dom.id, negHit);
       }
     }
@@ -127,16 +147,30 @@ export async function runSelectionWithTrace(
       if (softNegByDomain.has(c.node.domain) && !strongExact && !strongMulti) {
         return { candidate: c, outcome: "abstain" as const, reason: "domain_soft_negative" as const };
       }
-      return evaluateActivation(c, {
+      const decision = evaluateActivation(c, {
         mode,
         maxItems: discoveryMaxItems,
         multiTermMinScore: graph.nodes.length < 15 ? 2.0 : 4.0,
         proximityMinScore: graph.nodes.length < 15 ? 1.0 : 2.0,
       });
+      if (
+        mode === "auto" &&
+        decision.outcome === "qualified" &&
+        !c.evidence.exactUid &&
+        !c.evidence.exactId &&
+        c.rankScore < config.selection.minScore
+      ) {
+        return { candidate: c, outcome: "abstain" as const, reason: "below_threshold" as const };
+      }
+      return decision;
     });
+    metaRefAbstainedUids = new Set(
+      decisions.filter((d) => d.reason === "quoted_meta_ref").map((d) => d.candidate.node.uid),
+    );
     match = buildMatchResultFromActivation(graph, prompt, decisions, {
       maxItems: discoveryMaxItems,
       excluded,
+      isEligibleNode: (n) => isNodeEligibleBase(n) && !metaRefAbstainedUids.has(n.uid),
     });
     const activeDoms = new Set(match.matches.map((m) => m.node.domain));
     for (const [domId, negHit] of softNegByDomain.entries()) {
@@ -153,7 +187,10 @@ export async function runSelectionWithTrace(
 
   const isEligibleNode = (n: GraphNode): boolean =>
     !excludedSet.has(n.domain.toLowerCase()) &&
-    n.type === "entry" &&
+    !metaRefAbstainedUids.has(n.uid) &&
+    n.type !== "family" &&
+    n.type !== "entrypoint" &&
+    n.type !== "index" &&
     (n.status === "active" || (n.status === "experimental" && config.selection.includeExperimental));
 
   let strategy: TraceStrategy = "deterministic";
@@ -305,6 +342,7 @@ export async function runSelectionWithTrace(
       outcome,
       durationMs: Math.round(performance.now() - start),
       eligibleDomains,
+      candidateUids,
       rankings: buildRankings(match.matches),
       ...(semantic ? { semantic } : {}),
     },

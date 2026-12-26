@@ -160,7 +160,11 @@ export function buildMatchResultFromActivation(
   graph: CompiledGraph,
   query: string,
   decisions: ActivationDecision[],
-  options: { maxItems?: number; excluded?: Array<{ domain: string; reason: string }> } = {},
+  options: {
+    maxItems?: number;
+    excluded?: Array<{ domain: string; reason: string }>;
+    isEligibleNode?: (node: GraphNode) => boolean;
+  } = {},
 ): MatchResult {
   const maxItems = options.maxItems ?? 10;
   const nodeByUid = new Map(graph.nodes.map((n) => [n.uid, n]));
@@ -203,6 +207,7 @@ export function buildMatchResultFromActivation(
       if (!targetUid || presentUids.has(targetUid) || rejectedUids.has(targetUid)) continue;
       const depNode = nodeByUid.get(targetUid);
       if (!depNode || depNode.status === "parked" || depNode.status === "deprecated") continue;
+      if (options.isEligibleNode && !options.isEligibleNode(depNode)) continue;
       presentUids.add(targetUid);
       promoted.push({
         node: depNode,
@@ -236,9 +241,10 @@ export function buildMatchResultFromActivation(
   const requiredMinimums = new Set<string>();
   const entryMinimums: Record<string, string[]> = {};
   for (const m of matches) {
+    const families = familyUidsByAnchor.get(m.node.uid) ?? [];
     const mins = new Set<string>();
     for (const edge of graph.edges) {
-      if (edge.type === "minimum-of" && edge.to === m.node.uid) {
+      if (edge.type === "minimum-of" && (edge.to === m.node.uid || families.includes(edge.to))) {
         const minNode = nodeByUid.get(edge.from);
         if (minNode) {
           const label = minNode.id ?? minNode.slug;

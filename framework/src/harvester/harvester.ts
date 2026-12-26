@@ -9,10 +9,13 @@ export interface LeakCheckResult {
   reasons: string[];
 }
 
-const WINDOWS_PATH_RE = /\b[A-Za-z]:\\(?:[^\s\\]+\\)+[^\s\\]*/;
+const WINDOWS_PATH_RE = /(?:(?:\b[A-Za-z]:[\\/][^\s"'`<>|]*)|(?:\\\\[A-Za-z0-9._-]+\\[A-Za-z0-9._$-]+\\[^\s"'`<>|]*))/;
 const POSIX_HOME_PATH_RE = /(?:\/Users\/|\/home\/)[^\s/]+/;
-const SECRET_RE = /(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|api[_-]?key\s*[:=]\s*["']?[A-Za-z0-9_-]{12,})/i;
-const LOCALHOST_RE = /\bhttps?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\b/i;
+const POSIX_PRIVATE_PATH_RE = /(?:^|[\s"'`(])\/(?:srv|root|mnt|private)\/[A-Za-z0-9._-]+/;
+const SECRET_RE = /(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}|hf_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}|-----BEGIN\s+(?:[A-Z0-9 ]+\s+)?PRIVATE\s+KEY-----|(?:api[_-]?key|password|secret|access[_-]?token)\s*[:=]\s*["']?(?!process\.env\.|YOUR_[A-Z_]+|<[^>]+>|required\b|example\b)[A-Za-z0-9._~+/=-]{12,})/i;
+const DB_URI_CRED_RE = /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|ftp|sftp|ssh|ldap|smtp):\/\/[^/\s@]*:[^/\s@]+@/i;
+const URL_USERINFO_RE = /\bhttps?:\/\/[^/\s@]*:[^/\s@]+@/i;
+const LOCALHOST_RE = /\bhttps?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?\b/i;
 
 function collectCandidateText(candidate: HarvestCandidate): string {
   return [
@@ -33,11 +36,15 @@ export function checkPrivacy(candidate: HarvestCandidate): LeakCheckResult {
   const reasons: string[] = [];
   const combined = collectCandidateText(candidate);
 
-  if (WINDOWS_PATH_RE.test(combined) || POSIX_HOME_PATH_RE.test(combined)) {
+  if (
+    WINDOWS_PATH_RE.test(combined) ||
+    POSIX_HOME_PATH_RE.test(combined) ||
+    POSIX_PRIVATE_PATH_RE.test(combined)
+  ) {
     reasons.push("contains machine-specific absolute file path");
   }
-  if (SECRET_RE.test(combined)) {
-    reasons.push("contains potential secret or API token");
+  if (SECRET_RE.test(combined) || DB_URI_CRED_RE.test(combined) || URL_USERINFO_RE.test(combined)) {
+    reasons.push("contains potential secret, credential URI, or API token");
   }
   if (LOCALHOST_RE.test(combined)) {
     reasons.push("contains localhost URL specific to a local environment");

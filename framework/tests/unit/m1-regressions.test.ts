@@ -35,6 +35,7 @@ function makeNode(overrides: Partial<GraphNode> = {}): GraphNode {
     summary: "Invalidate cached entries on write.",
     aliases: [],
     tags: [],
+    signals: [],
     facets: {},
     minimums: [],
     related: [],

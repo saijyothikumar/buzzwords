@@ -13,6 +13,7 @@ export interface EvalCaseResult {
   requires: "lexical" | "semantic";
   status: EvalCaseStatus;
   passed: boolean;
+  candidateUids?: string[];
   gotUids: string[];
   emittedUids: string[];
   deliveredFullUids: string[];
@@ -46,11 +47,13 @@ export interface SemanticBreakdown {
 export interface EvalReport {
   suite: string;
   mode: "lexical" | "semantic";
+  strategy?: "legacy" | "bm25f" | "semantic";
   all: EvalBucketMetrics;
   lexical: EvalBucketMetrics;
   semantic: EvalBucketMetrics;
   semanticBreakdown: SemanticBreakdown;
   expectedRecall: { hit: number; total: number; rate: number };
+  selectedRecall?: { hit: number; total: number; rate: number };
   candidateRecallAtK: { hit: number; total: number; rate: number };
   emittedCoverage: { hit: number; total: number; rate: number };
   deliveredCoverage: { hit: number; total: number; rate: number };
@@ -81,7 +84,9 @@ export interface EvalReport {
 
 export interface EvalReportDiff {
   suite: string;
+  strategyMismatch?: boolean;
   candidateRecallDelta: number;
+  selectedRecallDelta: number;
   deliveredCoverageDelta: number;
   noiseRateDelta: number;
   mrrDelta: number | null;
@@ -264,7 +269,9 @@ function finalizeReport(
   mode: "lexical" | "semantic",
   caseResults: EvalCaseResult[],
   semanticBreakdown: SemanticBreakdown,
+  strategy: "legacy" | "bm25f" | "semantic" = mode === "semantic" ? "semantic" : "legacy",
 ): EvalReport {
+  let candidateHit = 0;
   let expectedHit = 0;
   let expectedTotal = 0;
   let emittedHit = 0;
@@ -300,6 +307,8 @@ function finalizeReport(
 
     if (cr.status === "not_run") continue;
 
+    const candUids = cr.candidateUids ?? cr.gotUids;
+    const candBare = candUids.map((u) => u.split(":").pop() ?? u);
     const bare = cr.gotUids.map((u) => u.split(":").pop() ?? u);
     const emittedBare = cr.emittedUids.map((u) => u.split(":").pop() ?? u);
     const fullBare = cr.deliveredFullUids.map((u) => u.split(":").pop() ?? u);
@@ -307,6 +316,7 @@ function finalizeReport(
 
     for (const inc of tc.expectInclude) {
       expectedTotal++;
+      if (matchesExpectedRef(candUids, candBare, inc)) candidateHit++;
       if (matchesExpectedRef(cr.gotUids, bare, inc)) expectedHit++;
       if (matchesExpectedRef(cr.emittedUids, emittedBare, inc)) emittedHit++;
       if (matchesExpectedRef(cr.deliveredFullUids, fullBare, inc)) fullHit++;
@@ -364,6 +374,11 @@ function finalizeReport(
   for (const [cat, items] of byCategory.entries()) {
     perCategory[cat] = toBucket(items);
   }
+  const candidateRecallMetric = {
+    hit: candidateHit,
+    total: expectedTotal,
+    rate: expectedTotal > 0 ? round4(candidateHit / expectedTotal) : 1,
+  };
   const recallMetric = {
     hit: expectedHit,
     total: expectedTotal,
@@ -378,12 +393,14 @@ function finalizeReport(
   return {
     suite: suite.name,
     mode,
+    strategy,
     all: toBucket(caseResults),
     lexical: toBucket(lexicalCases),
     semantic: toBucket(semanticCases),
     semanticBreakdown,
     expectedRecall: recallMetric,
-    candidateRecallAtK: recallMetric,
+    selectedRecall: recallMetric,
+    candidateRecallAtK: candidateRecallMetric,
     emittedCoverage: deliveredMetric,
     deliveredCoverage: deliveredMetric,
     fullCoverage: {
@@ -451,9 +468,16 @@ export function diffEvalReports(baseline: EvalReport, candidate: EvalReport): Ev
   }
   const diffOpt = (a: number | null, b: number | null) =>
     a === null || b === null ? null : round4(b - a);
+  const baseSel = baseline.selectedRecall ?? baseline.expectedRecall;
+  const candSel = candidate.selectedRecall ?? candidate.expectedRecall;
+  const strategyMismatch = Boolean(
+    baseline.strategy && candidate.strategy && baseline.strategy !== candidate.strategy,
+  );
   return {
     suite: candidate.suite,
+    ...(strategyMismatch ? { strategyMismatch: true } : {}),
     candidateRecallDelta: round4(candidate.candidateRecallAtK.rate - baseline.candidateRecallAtK.rate),
+    selectedRecallDelta: round4(candSel.rate - baseSel.rate),
     deliveredCoverageDelta: round4(candidate.deliveredCoverage.rate - baseline.deliveredCoverage.rate),
     noiseRateDelta: round4(candidate.noise.rate - baseline.noise.rate),
     mrrDelta: diffOpt(baseline.mrr, candidate.mrr),
@@ -545,7 +569,7 @@ export async function evaluateSuiteSemantic(
     const { match, trace } = await runSelectionWithTrace(graph, tc.prompt, caseCfg);
     const semStatus = trace.semantic?.status ?? (config.decision.enabled ? "skipped" : "disabled");
     if (tc.requires === "semantic") {
-      if (!config.decision.enabled || semStatus === "skipped" || semStatus === "disabled") {
+      if (!config.decision.enabled || semStatus === "skipped" || semStatus === "disabled" || semStatus === "no_op") {
         semanticBreakdown.skipped++;
       } else if (semStatus === "unavailable") {
         semanticBreakdown.unavailable++;
@@ -556,13 +580,21 @@ export async function evaluateSuiteSemantic(
       } else {
         semanticBreakdown.invokedNegative++;
       }
-      if (!config.decision.enabled || semStatus === "unavailable" || semStatus === "error") {
+      if (
+        !config.decision.enabled ||
+        semStatus === "skipped" ||
+        semStatus === "disabled" ||
+        semStatus === "no_op" ||
+        semStatus === "unavailable" ||
+        semStatus === "error"
+      ) {
         caseResults.push({
           id: tc.id ?? tc.name ?? "unnamed",
           category: tc.category ?? tc.type ?? "general",
           requires: tc.requires,
           status: "not_run",
           passed: false,
+          candidateUids: trace.candidateUids,
           gotUids: match.matches.map((m) => m.node.uid),
           emittedUids: [],
           deliveredFullUids: [],
@@ -580,7 +612,16 @@ export async function evaluateSuiteSemantic(
         continue;
       }
     }
-    caseResults.push(scoreCase(graph, tc, match, formatOpts, trace.semantic?.status));
+    caseResults.push({
+      ...scoreCase(graph, tc, match, formatOpts, trace.semantic?.status),
+      candidateUids: trace.candidateUids,
+    });
   }
-  return finalizeReport(suite, "semantic", caseResults, semanticBreakdown);
+  const reportMode: "lexical" | "semantic" = config.decision.enabled ? "semantic" : "lexical";
+  const reportStrategy: "legacy" | "bm25f" | "semantic" = config.decision.enabled
+    ? "semantic"
+    : config.selection.strategy === "legacy"
+      ? "legacy"
+      : "bm25f";
+  return finalizeReport(suite, reportMode, caseResults, semanticBreakdown, reportStrategy);
 }

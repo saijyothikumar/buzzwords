@@ -116,6 +116,7 @@ describe("optional gemini-decision-2 client", () => {
           summary: "rule one",
           aliases: [],
           tags: [],
+          signals: [],
           facets: {},
           minimums: [],
           related: [],

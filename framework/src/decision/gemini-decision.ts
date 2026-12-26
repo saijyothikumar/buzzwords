@@ -1,5 +1,6 @@
 import type { DomainMeta, GraphNode } from "../schemas/graph.js";
 import type { HarvestCandidate } from "../schemas/hooks.js";
+import { devLog } from "../telemetry/dev-log.js";
 
 export interface DecisionSettings {
   enabled: boolean;
@@ -100,10 +101,12 @@ export async function callGeminiDecisionsDetailed(
         input,
         questions,
       }),
+      redirect: "error",
       signal: AbortSignal.timeout(settings.timeoutMs),
     });
     const durationMs = Math.round(performance.now() - start);
     if (!res.ok) {
+      devLog("warn", "decision.gemini", "call", `Provider HTTP error`, { code: `HTTP_${res.status}`, ctx: { durationMs, model: settings.model } });
       return { response: null, status: "error", reason: `http_${res.status}`, durationMs };
     }
     const data = (await res.json()) as Partial<DecisionResponse>;

@@ -122,6 +122,7 @@ describe("v0.5 pack manager, layering, rollback & freshnessTtlMs", () => {
 
       const rb = rollbackPack(packsRoot, "api");
       expect(rb.restoredVersion).toBe("0.1.0");
+      expect(verifyInstalledPacks(packsRoot)[0]?.ok).toBe(true);
       const out3 = await handleHookEvent({ event: "UserPromptSubmit", sessionId: "s1", cwd: projDir, prompt: "Check PK-01 rule", raw: {} }, withRuntimePaths(baseCfg, { dataDir, projectDir: projDir }));
       expect(out3.additionalContext).toContain("alpha-v1");
 
@@ -198,6 +199,146 @@ describe("v0.5 pack manager, layering, rollback & freshnessTtlMs", () => {
       fs.writeFileSync(ruleFile, "---\nid: BE-01\nname: r\ndomain: backend\ntype: entry\nkind: rule\npriority: always\nstatus: active\nsummary: Updated ttl-beta rule\n---\nbody\n");
       const out2 = await handleHookEvent({ event: "UserPromptSubmit", sessionId: "s1", cwd: tmp, prompt: "Check BE-01", raw: {} }, cfg);
       expect(out2.additionalContext).toContain("ttl-alpha");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks traversal IDs, isolates manifest metadata, enforces offline/minEngineVersion/size, and detects tamper/extras", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bw-pack-m1-sec-"));
+    try {
+      const packsRoot = path.join(tmp, "packs");
+      const installedDir = path.join(packsRoot, "installed");
+      fs.mkdirSync(installedDir, { recursive: true });
+      const sentinel = path.join(packsRoot, "sentinel.txt");
+      fs.writeFileSync(sentinel, "keep-me", "utf8");
+
+      expect(() => removePack(packsRoot, "..")).toThrow(/Invalid pack id/i);
+      expect(() => rollbackPack(packsRoot, "..")).toThrow(/Invalid pack id/i);
+      expect(() => removePack(packsRoot, "con")).toThrow(/Invalid pack id/i);
+      expect(() => removePack(packsRoot, "nul")).toThrow(/Invalid pack id/i);
+      expect(fs.existsSync(sentinel)).toBe(true);
+
+      const regDir = path.join(tmp, "registry");
+      writePackBundle(regDir, "sec", "0.1.0", "Security rule");
+      const futureManifest = writePackBundle(regDir, "future", "0.1.0", "Future rule");
+      futureManifest.minEngineVersion = "9.9.9";
+      fs.writeFileSync(path.join(regDir, "packs", "future", "v0.1.0", "pack.manifest.json"), JSON.stringify(futureManifest, null, 2));
+
+      fs.writeFileSync(
+        path.join(regDir, "catalog.json"),
+        JSON.stringify({
+          schemaVersion: "1.0.0",
+          repo: "SaiSurla/buzzwords-packs",
+          updatedAt: "2026-12-25T00:00:00Z",
+          packs: [
+            { id: "sec", version: "0.1.0", title: "Sec", description: "Sec", license: "MIT", entryCount: 1, manifestPath: "packs/sec/v0.1.0/pack.manifest.json" },
+            { id: "future", version: "0.1.0", title: "Fut", description: "Fut", license: "MIT", entryCount: 1, manifestPath: "packs/future/v0.1.0/pack.manifest.json" },
+          ],
+        }),
+      );
+
+      // Offline blocks remote install
+      await expect(
+        installPack({ packsRootDir: packsRoot, packId: "sec", offline: true, commitSha: "a".repeat(40) }),
+      ).rejects.toThrow(/offline/i);
+
+      // minEngineVersion enforced
+      await expect(
+        installPack({ packsRootDir: packsRoot, packId: "future", fromLocalDir: regDir }),
+      ).rejects.toThrow(/minEngineVersion|requires engine/i);
+
+      // Install sec and confirm content/ vs meta/ separation
+      await installPack({ packsRootDir: packsRoot, packId: "sec", fromLocalDir: regDir });
+      const activeDirs = resolveActivePackDirs(packsRoot);
+      expect(activeDirs).toHaveLength(1);
+      expect(activeDirs[0]!.endsWith(path.join("sec", "0.1.0", "content"))).toBe(true);
+      expect(fs.existsSync(path.join(activeDirs[0]!, "pack.manifest.json"))).toBe(false);
+      expect(fs.existsSync(path.join(packsRoot, "installed", "sec", "0.1.0", "meta", "pack.manifest.json"))).toBe(true);
+      expect(verifyInstalledPacks(packsRoot)[0]?.ok).toBe(true);
+
+      // Tampering a content file fails verify
+      const ruleFile = path.join(activeDirs[0]!, "sec", "rule-01.md");
+      const origRule = fs.readFileSync(ruleFile, "utf8");
+      fs.writeFileSync(ruleFile, origRule + "\ntampered\n", "utf8");
+      expect(verifyInstalledPacks(packsRoot)[0]?.ok).toBe(false);
+      fs.writeFileSync(ruleFile, origRule, "utf8");
+      expect(verifyInstalledPacks(packsRoot)[0]?.ok).toBe(true);
+
+      // Unexpected extra file fails verify
+      const extraFile = path.join(activeDirs[0]!, "sec", "extra.md");
+      fs.writeFileSync(extraFile, "sneaky", "utf8");
+      expect(verifyInstalledPacks(packsRoot)[0]?.ok).toBe(false);
+      fs.unlinkSync(extraFile);
+
+      // Missing lock entry fails verify
+      const lockPath = path.join(packsRoot, "packs.lock.json");
+      const lockJson = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+      delete lockJson.packs.sec;
+      fs.writeFileSync(lockPath, JSON.stringify(lockJson, null, 2));
+      expect(verifyInstalledPacks(packsRoot)[0]?.ok).toBe(false);
+
+      // Manifest version mismatch against target version is rejected
+      const mismatchDir = path.join(tmp, "mismatch-reg");
+      const badVerMan = writePackBundle(mismatchDir, "api", "0.2.0", "Spoofed version");
+      badVerMan.version = "0.1.0";
+      fs.writeFileSync(path.join(mismatchDir, "packs", "api", "v0.2.0", "pack.manifest.json"), JSON.stringify(badVerMan, null, 2));
+      fs.writeFileSync(
+        path.join(mismatchDir, "catalog.json"),
+        JSON.stringify({
+          schemaVersion: "1.0.0",
+          repo: "SaiSurla/buzzwords-packs",
+          updatedAt: "2026-12-25T00:00:00Z",
+          packs: [{ id: "api", version: "0.2.0", title: "API", description: "API", license: "MIT", entryCount: 1, manifestPath: "packs/api/v0.2.0/pack.manifest.json" }],
+        }),
+      );
+      await expect(installPack({ packsRootDir: packsRoot, packId: "api", fromLocalDir: mismatchDir })).rejects.toThrow(/version mismatch/i);
+
+      // rollbackPack fails closed when meta/version.lock.json snapshot is missing
+      const rbReg = path.join(tmp, "rb-reg");
+      writePackBundle(rbReg, "rb", "0.1.0", "First version");
+      fs.writeFileSync(
+        path.join(rbReg, "catalog.json"),
+        JSON.stringify({
+          schemaVersion: "1.0.0",
+          repo: "SaiSurla/buzzwords-packs",
+          updatedAt: "2026-12-25T00:00:00Z",
+          packs: [{ id: "rb", version: "0.1.0", title: "RB", description: "RB", license: "MIT", entryCount: 1, manifestPath: "packs/rb/v0.1.0/pack.manifest.json" }],
+        }),
+      );
+      await installPack({ packsRootDir: packsRoot, packId: "rb", fromLocalDir: rbReg });
+      writePackBundle(rbReg, "rb", "0.2.0", "Second version");
+      fs.writeFileSync(
+        path.join(rbReg, "catalog.json"),
+        JSON.stringify({
+          schemaVersion: "1.0.0",
+          repo: "SaiSurla/buzzwords-packs",
+          updatedAt: "2026-12-25T00:00:00Z",
+          packs: [{ id: "rb", version: "0.2.0", title: "RB", description: "RB", license: "MIT", entryCount: 1, manifestPath: "packs/rb/v0.2.0/pack.manifest.json" }],
+        }),
+      );
+      await installPack({ packsRootDir: packsRoot, packId: "rb", fromLocalDir: rbReg });
+      fs.unlinkSync(path.join(packsRoot, "installed", "rb", "0.1.0", "meta", "version.lock.json"));
+      expect(() => rollbackPack(packsRoot, "rb")).toThrow(/version\.lock\.json/i);
+
+      // Parent symlink installed/<id> is refused (skip gracefully if OS/sandbox denies symlink creation)
+      const extDir = path.join(tmp, "ext-target");
+      fs.mkdirSync(extDir, { recursive: true });
+      const symId = path.join(installedDir, "sympack");
+      const symType = process.platform === "win32" ? "junction" : "dir";
+      let symlinkCreated = false;
+      try {
+        fs.symlinkSync(extDir, symId, symType);
+        symlinkCreated = true;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code !== "EPERM" && code !== "EACCES") throw err;
+      }
+      if (symlinkCreated) {
+        expect(() => removePack(packsRoot, "sympack")).toThrow(/symlink/i);
+        expect(fs.existsSync(extDir)).toBe(true);
+        fs.unlinkSync(symId);
+      }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

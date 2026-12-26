@@ -19,6 +19,7 @@ import {
 
 const SUPPORTED_EXT = /\.(md|markdown|ya?ml|json|txt)$/i;
 const IGNORE_DIRS = new Set(["node_modules", ".git", ".state", "dist"]);
+const IGNORE_FILES = new Set(["pack.manifest.json", "version.lock.json"]);
 const STOP_WORDS = new Set([
   "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
   "have", "has", "had", "not", "but", "into", "when", "then", "else", "use",
@@ -46,7 +47,7 @@ function walkFiles(dir: string, root: string, out: string[] = []): string[] {
     if (entry.isDirectory()) {
       if (IGNORE_DIRS.has(entry.name)) continue;
       walkFiles(abs, root, out);
-    } else if (entry.isFile() && SUPPORTED_EXT.test(entry.name)) {
+    } else if (entry.isFile() && SUPPORTED_EXT.test(entry.name) && !IGNORE_FILES.has(entry.name.toLowerCase())) {
       out.push(abs);
     }
   }
@@ -95,10 +96,9 @@ export function computeCheapFingerprint(
 ): string {
   const hash = crypto.createHash("sha256");
   hash.update(`schema:${GRAPH_SCHEMA_VERSION}\nengine:${ENGINE_VERSION}\n`);
-  const sortedOverrides = [...overrides]
-    .map((o) => `${o.glob}=>${o.parser}`)
-    .sort();
-  hash.update(`overrides:${JSON.stringify(sortedOverrides)}\n`);
+  // Preserve override declaration order (first-match semantics)
+  const orderedOverrides = overrides.map((o) => `${o.glob}=>${o.parser}`);
+  hash.update(`overrides:${JSON.stringify(orderedOverrides)}\n`);
   for (const abs of [...files].sort()) {
     const rel = path.relative(sourcesDir, abs).replace(/\\/g, "/");
     try {
@@ -126,10 +126,9 @@ export function computeSourceHash(
 ): string {
   const hash = crypto.createHash("sha256");
   hash.update(`schema:${GRAPH_SCHEMA_VERSION}\nengine:${ENGINE_VERSION}\n`);
-  const sortedOverrides = [...overrides]
-    .map((o) => `${o.glob}=>${o.parser}`)
-    .sort();
-  hash.update(`overrides:${JSON.stringify(sortedOverrides)}\n`);
+  // Preserve override declaration order (first-match semantics)
+  const orderedOverrides = overrides.map((o) => `${o.glob}=>${o.parser}`);
+  hash.update(`overrides:${JSON.stringify(orderedOverrides)}\n`);
   const sorted = [...files].sort();
   for (const abs of sorted) {
     const rel = path.relative(sourcesDir, abs).replace(/\\/g, "/");
@@ -382,6 +381,20 @@ export function compileGraph(options: CompileOptions): CompileResult {
       cached.meta.graphSchemaVersion === GRAPH_SCHEMA_VERSION &&
       cached.meta.engineVersion === ENGINE_VERSION
     ) {
+      if (write && cached.meta.cheapFingerprint !== cheapFingerprint) {
+        const refreshed = {
+          ...cached,
+          meta: { ...cached.meta, cheapFingerprint },
+        };
+        atomicWriteFile(graphPath, JSON.stringify(refreshed, null, 2) + "\n");
+        try {
+          const st = fs.statSync(graphPath);
+          loadedGraphCache.set(graphPath, { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, graph: refreshed });
+        } catch {
+          loadedGraphCache.delete(graphPath);
+        }
+        return { graph: refreshed, skipped: true, writtenFiles: [graphPath] };
+      }
       return { graph: cached, skipped: true, writtenFiles: [] };
     }
   }

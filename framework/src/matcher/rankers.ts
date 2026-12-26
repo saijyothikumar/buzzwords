@@ -90,7 +90,9 @@ const FIELD_B: Record<FieldName, number> = {
 const K1 = 1.2;
 
 function addFieldTokens(map: Map<string, number>, text: string): number {
-  const ordered = tokenizeOrdered(text).filter((t) => !t.isStop && !t.isNegation && t.term.length >= 3);
+  const ordered = tokenizeOrdered(text).filter(
+    (t) => !t.isStop && !t.isNegation && (t.term.length >= 3 || /^[a-z0-9][+#]$/i.test(t.term)),
+  );
   for (const tok of ordered) {
     map.set(tok.term, (map.get(tok.term) ?? 0) + 1);
     const s = lightSingular(tok.term);
@@ -99,12 +101,10 @@ function addFieldTokens(map: Map<string, number>, text: string): number {
   return ordered.length;
 }
 
-const statsCache = new Map<string, CorpusStats>();
-const STATS_CACHE_LIMIT = 4;
+const statsCache = new WeakMap<CompiledGraph, CorpusStats>();
 
 export function getCorpusStats(graph: CompiledGraph): CorpusStats {
-  const cacheKey = `${graph.meta.sourceHash}:${graph.nodes.length}`;
-  const hit = statsCache.get(cacheKey);
+  const hit = statsCache.get(graph);
   if (hit) return hit;
 
   const docs: FieldDoc[] = [];
@@ -168,11 +168,7 @@ export function getCorpusStats(graph: CompiledGraph): CorpusStats {
   };
 
   const stats: CorpusStats = { docCount: docs.length, df, avgLen, docs, postings, nodeByUid };
-  if (statsCache.size >= STATS_CACHE_LIMIT) {
-    const oldest = statsCache.keys().next().value;
-    if (oldest !== undefined) statsCache.delete(oldest);
-  }
-  statsCache.set(cacheKey, stats);
+  statsCache.set(graph, stats);
   return stats;
 }
 
@@ -244,12 +240,13 @@ export function rankCandidates(
   }
   // Also include facet-matched docs when explicit facets are passed
   if (options.facets) {
+    const docByUid = new Map(stats.docs.map((d) => [d.uid, d]));
     for (const [fk, vals] of Object.entries(options.facets)) {
       for (const v of vals) {
         const uids = graph.invertedIndex[`${fk.trim().toLowerCase()}:${v.trim().toLowerCase()}`];
         if (!uids) continue;
         for (const uid of uids) {
-          const found = stats.docs.find((d) => d.uid === uid);
+          const found = docByUid.get(uid);
           if (found) candidateDocs.add(found);
         }
       }
@@ -416,7 +413,7 @@ export function rankCandidates(
     }
 
     const isQuotedMetaRef = Boolean(node.id && isMetaReferenceQuery(query, node.id.toLowerCase()));
-    const checkTerms = [...strongFieldTerms, ...summaryTerms, ...proseOnlyTerms];
+    const checkTerms = [...new Set([...strongFieldTerms, ...summaryTerms, ...proseOnlyTerms, ...consumedTerms])];
     const clauseNegated =
       !exactUid && !exactId && checkTerms.length > 0 && isClauseNegatedForTerms(clauses, checkTerms);
 

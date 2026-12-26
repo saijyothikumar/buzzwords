@@ -75,6 +75,7 @@ describe("checklist token budget", () => {
       summary: "A concise high-signal engineering buzzword rule repeated for budget testing.",
       aliases: [],
       tags: [],
+      signals: [],
       facets: {},
       minimums: [],
       related: [],

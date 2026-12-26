@@ -18,7 +18,8 @@ export function sha256Hex(input: Buffer | string): string {
 
 export function isPrivateOrLoopbackHost(hostname: string): boolean {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (h === "localhost" || h === "::1" || h.endsWith(".local")) return true;
+  if (h === "localhost" || h === "::1" || h === "::" || h.endsWith(".local")) return true;
+  if (h.startsWith("::ffff:")) return true;
   if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
   if (/^0\./.test(h) || /^fc/i.test(h) || /^fd/i.test(h) || /^fe80:/i.test(h)) return true;
@@ -101,7 +102,7 @@ export async function fetchVerifiedBytes(
   const initialOrigin = currentUrl.origin;
 
   for (let hop = 0; hop <= PACK_LIMITS.maxRedirects; hop++) {
-    const headers: Record<string, string> = { "User-Agent": "buzzwords-pack-cli/0.5.0" };
+    const headers: Record<string, string> = { "User-Agent": "buzzwords-pack-cli/0.5.1" };
     // Never forward auth token across cross-origin CDN redirects
     if (opts.authToken && currentUrl.origin === initialOrigin) {
       headers.Authorization = `Bearer ${opts.authToken}`;
@@ -114,6 +115,7 @@ export async function fetchVerifiedBytes(
     });
 
     if (resp.status >= 300 && resp.status < 400) {
+      await resp.body?.cancel().catch(() => {});
       const loc = resp.headers.get("location");
       if (!loc) throw new Error(`Redirect HTTP ${resp.status} missing Location header`);
       if (hop === PACK_LIMITS.maxRedirects) throw new Error("Too many redirects while fetching pack");
@@ -126,11 +128,13 @@ export async function fetchVerifiedBytes(
     }
 
     if (!resp.ok) {
+      await resp.body?.cancel().catch(() => {});
       throw new Error(`HTTP ${resp.status} fetching ${currentUrl.pathname}`);
     }
 
     const clHeader = resp.headers.get("content-length");
     if (clHeader && Number(clHeader) > maxBytes) {
+      await resp.body?.cancel().catch(() => {});
       throw new Error(`Payload exceeds max size (${clHeader} > ${maxBytes} bytes)`);
     }
 

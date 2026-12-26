@@ -63,6 +63,8 @@ function formatEntryBlock(m: ScoredMatch, detailLevel: DetailLevel): string {
       `- [ ] \`${idLabel}\` **${m.node.name}** (${metaParts.join("; ")})`,
       `  - ${summary}`,
     ];
+    if (m.node.when) lines.push(`  - when: ${m.node.when}`);
+    if (m.node.then) lines.push(`  - then: ${m.node.then}`);
     if (m.node.unless) lines.push(`  - unless: ${m.node.unless}`);
     if (m.node.items && m.node.items.length > 0) {
       for (const it of m.node.items) {
@@ -145,16 +147,34 @@ export function formatMicroChecklistDetailed(
     footerLines.push(`- Excluded: ${summary}`);
   }
 
+  const collectDeliveredMinimums = (delivered: ScoredMatch[]): string[] => {
+    const uidSet = new Set<string>();
+    const domQualifiedSet = new Set<string>();
+    for (const m of delivered) {
+      uidSet.add(m.node.uid.toLowerCase());
+      if (m.node.id) domQualifiedSet.add(`${m.node.domain.toLowerCase()}:${m.node.id.toLowerCase()}`);
+      domQualifiedSet.add(`${m.node.domain.toLowerCase()}:${m.node.slug.toLowerCase()}`);
+    }
+    const minSet = new Set<string>();
+    for (const m of delivered) {
+      for (const min of result.entryMinimums?.[m.node.uid] ?? []) {
+        const norm = min.toLowerCase();
+        const isDelivered = norm.includes(":")
+          ? uidSet.has(norm)
+          : domQualifiedSet.has(`${m.node.domain.toLowerCase()}:${norm}`);
+        if (isDelivered) minSet.add(min);
+      }
+    }
+    return [...minSet].sort();
+  };
+
   const buildHeader = (delivered: ScoredMatch[]): string[] => {
     const doms = [...new Set(delivered.map((m) => m.node.domain))].sort();
     const lines = ["### Buzzwords Micro-Checklist"];
     if (doms.length > 0) lines.push(`- Covered domains: ${doms.join(", ")}`);
-    const mins = new Set<string>();
-    for (const m of delivered) {
-      for (const min of result.entryMinimums?.[m.node.uid] ?? []) mins.add(min);
-    }
-    if (mins.size > 0) {
-      lines.push(`- Family minimums: ${[...mins].sort().join(", ")}`);
+    const mins = collectDeliveredMinimums(delivered);
+    if (mins.length > 0) {
+      lines.push(`- Family minimums: ${mins.join(", ")}`);
     }
     return lines;
   };
@@ -164,11 +184,7 @@ export function formatMicroChecklistDetailed(
     const headerLines = buildHeader(deliveredMatches);
     const text = [...headerLines, ...items.map((i) => i.line), ...footerLines].join("\n");
     const deliveredDomains = [...new Set(deliveredMatches.map((m) => m.node.domain))].sort();
-    const minSet = new Set<string>();
-    for (const m of deliveredMatches) {
-      for (const min of result.entryMinimums?.[m.node.uid] ?? []) minSet.add(min);
-    }
-    const deliveredMinimums = [...minSet].sort();
+    const deliveredMinimums = collectDeliveredMinimums(deliveredMatches);
     return { text, tokens: estimateTokens(text), deliveredDomains, deliveredMinimums };
   };
 

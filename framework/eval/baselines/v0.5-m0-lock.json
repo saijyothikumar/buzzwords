@@ -1,7 +1,7 @@
 {
-  "lockedAt": "2026-12-24T18:55:50.038Z",
-  "mode": "initial-m0-baseline",
-  "reason": "Freeze v0.4.0 baseline metrics and held-out split hashes before M1-M4 edits.",
+  "lockedAt": "2026-12-26T11:13:14.266Z",
+  "mode": "rebaseline",
+  "reason": "Lock v0.5.1 bm25f-lexical baseline with tuning suite, corpus, and config hashes.",
   "nodeVersion": "v24.21.0",
   "platform": "win32-x64",
   "minScore": 1,
@@ -12,26 +12,33 @@
     "minScore": 1
   },
   "thresholdHash": "85ffb66708c6750b7c10332320341f22aeaae78cd70e5eba2f4274a1112d879f",
+  "configHash": "838eaa06ca107591ef7e5740b83ffe3d41cffa00c251a7a8e8baaf130ba517b8",
   "lockedFileHashes": {
     "tests/fixtures/eval/retrieval-eval.yaml": "46d5458ce5c3d9bface7335dea236fa84f0e1a976297ab9cf3c8cde99185246e",
+    "tests/fixtures/eval/v5-seed-tuning.yaml": "097ada2721851060a4cab18e20d559f24579baa9fed0b2ba50eef5907c2b89be",
     "tests/fixtures/eval/v5-seed-heldout.yaml": "3929afd3fde5fe16397a720e559634dacd501410be8ef36c3a27eac97a81ecab",
     "tests/fixtures/eval/v5-must-abstain.yaml": "6485682311ead49544b663037703c619a4a8894cc00fae97eb61ef2072627f49"
+  },
+  "lockedCorpusHashes": {
+    "tests/fixtures/sources": "ac84e7d5133bc2eb4dc21441c77fca3939f99082887c2273fff01e73afb9742e",
+    "tests/fixtures/eval/seed-corpus": "c4b58a6dfc8027d5aa932078638d51a7d6a113fd5f6ea6b51fc9ef614cfe463b"
   },
   "reports": {
     "fixtures": {
       "suite": "buzzwords-curated-eval",
       "mode": "lexical",
+      "strategy": "bm25f",
       "all": {
         "total": 20,
-        "passed": 17,
+        "passed": 12,
         "notRun": 3,
-        "passRate": 1
+        "passRate": 0.7059
       },
       "lexical": {
         "total": 17,
-        "passed": 17,
+        "passed": 12,
         "notRun": 0,
-        "passRate": 1
+        "passRate": 0.7059
       },
       "semantic": {
         "total": 3,
@@ -47,9 +54,14 @@
         "error": 0
       },
       "expectedRecall": {
-        "hit": 17,
+        "hit": 13,
         "total": 17,
-        "rate": 1
+        "rate": 0.7647
+      },
+      "selectedRecall": {
+        "hit": 13,
+        "total": 17,
+        "rate": 0.7647
       },
       "candidateRecallAtK": {
         "hit": 17,
@@ -57,19 +69,19 @@
         "rate": 1
       },
       "emittedCoverage": {
-        "hit": 17,
+        "hit": 13,
         "total": 17,
-        "rate": 1
+        "rate": 0.7647
       },
       "deliveredCoverage": {
-        "hit": 17,
+        "hit": 13,
         "total": 17,
-        "rate": 1
+        "rate": 0.7647
       },
       "fullCoverage": {
-        "hit": 17,
+        "hit": 13,
         "total": 17,
-        "rate": 1
+        "rate": 0.7647
       },
       "referenceCoverage": {
         "hit": 0,
@@ -77,41 +89,41 @@
         "rate": 0
       },
       "selectedPrecision": {
-        "hit": 21,
-        "total": 23,
-        "rate": 0.913
+        "hit": 17,
+        "total": 17,
+        "rate": 1
       },
       "deliveredPrecision": {
-        "hit": 21,
-        "total": 23,
-        "rate": 0.913
+        "hit": 17,
+        "total": 17,
+        "rate": 1
       },
-      "mrr": 0.9615,
-      "ndcg": 0.9716,
+      "mrr": 0.7692,
+      "ndcg": 0.7494,
       "mustAbstain": {
         "total": 0,
         "falseActivations": 0,
         "rate": null
       },
       "noise": {
-        "count": 2,
-        "totalReturned": 23,
-        "rate": 0.087
+        "count": 0,
+        "totalReturned": 17,
+        "rate": 0
       },
       "unjudgedCount": 0,
       "tokenCost": {
-        "total": 879,
-        "avgPerActive": 62.7857
+        "total": 593,
+        "avgPerActive": 59.3
       },
       "nicheLeaks": 0,
       "missingDependencies": 0,
       "dormancyAccuracy": {
-        "correct": 16,
+        "correct": 13,
         "total": 16,
-        "rate": 1,
+        "rate": 0.8125,
         "expectedDormantCorrect": 3,
         "expectedDormantTotal": 3,
-        "expectedNonDormantCorrect": 13,
+        "expectedNonDormantCorrect": 10,
         "expectedNonDormantTotal": 13
       },
       "perCategory": {
@@ -141,15 +153,15 @@
         },
         "minimum": {
           "total": 1,
-          "passed": 1,
+          "passed": 0,
           "notRun": 0,
-          "passRate": 1
+          "passRate": 0
         },
         "exclusion": {
           "total": 1,
-          "passed": 1,
+          "passed": 0,
           "notRun": 0,
-          "passRate": 1
+          "passRate": 0
         },
         "multi_domain": {
           "total": 1,
@@ -159,15 +171,15 @@
         },
         "paraphrase": {
           "total": 2,
-          "passed": 2,
+          "passed": 1,
           "notRun": 0,
-          "passRate": 1
+          "passRate": 0.5
         },
         "cross_domain_tension": {
           "total": 2,
-          "passed": 2,
+          "passed": 0,
           "notRun": 0,
-          "passRate": 1
+          "passRate": 0
         },
         "parked": {
           "total": 1,
@@ -224,10 +236,15 @@
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 68,
+          "estimatedTokens": 61,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "motion:BT-02",
+            "security:SEC-02",
+            "motion:BT-03"
+          ]
         },
         {
           "id": "exact-id-be01",
@@ -252,7 +269,10 @@
           "estimatedTokens": 46,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "backend:BE-01"
+          ]
         },
         {
           "id": "alias-stale-cache",
@@ -277,7 +297,10 @@
           "estimatedTokens": 46,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "backend:BE-01"
+          ]
         },
         {
           "id": "alias-prepared-statements",
@@ -302,7 +325,10 @@
           "estimatedTokens": 40,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-01"
+          ]
         },
         {
           "id": "terminology-button-motion",
@@ -327,10 +353,16 @@
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 68,
+          "estimatedTokens": 61,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "motion:BT-01",
+            "motion:BT-02",
+            "motion:BT-03",
+            "motion:BT-04"
+          ]
         },
         {
           "id": "conflict-form-validation",
@@ -361,14 +393,19 @@
           "estimatedTokens": 101,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "backend:FV-01",
+            "backend:FV-02",
+            "backend:FV-03"
+          ]
         },
         {
           "id": "required-minimum-motion",
           "category": "minimum",
           "requires": "lexical",
-          "status": "passed",
-          "passed": true,
+          "status": "failed",
+          "passed": false,
           "gotUids": [
             "motion:BT-03",
             "motion:BT-01"
@@ -386,40 +423,41 @@
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 66,
+          "estimatedTokens": 59,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [
+            "missing_min:BT-01"
+          ],
+          "candidateUids": [
+            "motion:BT-03"
+          ]
         },
         {
           "id": "negative-trigger-sql",
           "category": "exclusion",
           "requires": "lexical",
-          "status": "passed",
-          "passed": true,
-          "gotUids": [
-            "backend:BE-01",
-            "security:SEC-01"
-          ],
-          "emittedUids": [
-            "backend:BE-01",
-            "security:SEC-01"
-          ],
-          "deliveredFullUids": [
-            "backend:BE-01",
-            "security:SEC-01"
-          ],
+          "status": "failed",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "backend:BE-01"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 88,
-          "reciprocalRank": 0.5,
-          "ndcg": 0.6309,
-          "failures": []
+          "estimatedTokens": 0,
+          "reciprocalRank": 0,
+          "ndcg": 0,
+          "failures": [
+            "missing:security:SEC-01",
+            "expected_dormant:false"
+          ],
+          "candidateUids": [
+            "backend:BE-01",
+            "security:SEC-01"
+          ]
         },
         {
           "id": "cross-domain-cache-auth",
@@ -447,32 +485,36 @@
           "estimatedTokens": 76,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-02",
+            "backend:BE-01"
+          ]
         },
         {
           "id": "paraphrase-motion-feel",
           "category": "paraphrase",
           "requires": "lexical",
-          "status": "passed",
-          "passed": true,
-          "gotUids": [
-            "motion:BT-02"
-          ],
-          "emittedUids": [
-            "motion:BT-02"
-          ],
-          "deliveredFullUids": [
-            "motion:BT-02"
-          ],
+          "status": "failed",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
           "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 44,
-          "reciprocalRank": 1,
-          "ndcg": 1,
-          "failures": []
+          "estimatedTokens": 0,
+          "reciprocalRank": 0,
+          "ndcg": 0,
+          "failures": [
+            "missing:motion:BT-02",
+            "expected_dormant:false"
+          ],
+          "candidateUids": [
+            "motion:BT-02"
+          ]
         },
         {
           "id": "paraphrase-security-default-deny",
@@ -497,32 +539,38 @@
           "estimatedTokens": 42,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-02"
+          ]
         },
         {
           "id": "cross-domain-sql-and-motion",
           "category": "cross_domain_tension",
           "requires": "lexical",
-          "status": "passed",
-          "passed": true,
-          "gotUids": [
-            "security:SEC-01"
-          ],
-          "emittedUids": [
-            "security:SEC-01"
-          ],
-          "deliveredFullUids": [
-            "security:SEC-01"
-          ],
+          "status": "failed",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
           "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 53,
-          "reciprocalRank": 1,
-          "ndcg": 1,
-          "failures": []
+          "estimatedTokens": 0,
+          "reciprocalRank": 0,
+          "ndcg": 0,
+          "failures": [
+            "missing:security:SEC-01",
+            "expected_dormant:false"
+          ],
+          "candidateUids": [
+            "security:SEC-01",
+            "security:SEC-02",
+            "motion:BT-02",
+            "motion:BT-03"
+          ]
         },
         {
           "id": "parked-isolation",
@@ -530,26 +578,21 @@
           "requires": "lexical",
           "status": "passed",
           "passed": true,
-          "gotUids": [
-            "backend:BE-01"
-          ],
-          "emittedUids": [
-            "backend:BE-01"
-          ],
-          "deliveredFullUids": [
-            "backend:BE-01"
-          ],
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "backend:BE-01"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 46,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "backend:BE-01"
+          ]
         },
         {
           "id": "dormant-irrelevant",
@@ -568,7 +611,8 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": []
         },
         {
           "id": "prototype-safety",
@@ -587,7 +631,8 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": []
         },
         {
           "id": "hard-paraphrase-stale-read",
@@ -595,6 +640,9 @@
           "requires": "semantic",
           "status": "not_run",
           "passed": false,
+          "candidateUids": [
+            "security:SEC-01"
+          ],
           "gotUids": [],
           "emittedUids": [],
           "deliveredFullUids": [],
@@ -607,7 +655,7 @@
           "reciprocalRank": null,
           "ndcg": null,
           "failures": [],
-          "semanticStatus": "skipped"
+          "semanticStatus": "disabled"
         },
         {
           "id": "hard-paraphrase-sqli",
@@ -615,6 +663,7 @@
           "requires": "semantic",
           "status": "not_run",
           "passed": false,
+          "candidateUids": [],
           "gotUids": [],
           "emittedUids": [],
           "deliveredFullUids": [],
@@ -627,7 +676,7 @@
           "reciprocalRank": null,
           "ndcg": null,
           "failures": [],
-          "semanticStatus": "skipped"
+          "semanticStatus": "disabled"
         },
         {
           "id": "hard-paraphrase-vestibular",
@@ -635,6 +684,7 @@
           "requires": "semantic",
           "status": "not_run",
           "passed": false,
+          "candidateUids": [],
           "gotUids": [],
           "emittedUids": [],
           "deliveredFullUids": [],
@@ -647,26 +697,23 @@
           "reciprocalRank": null,
           "ndcg": null,
           "failures": [],
-          "semanticStatus": "skipped"
+          "semanticStatus": "disabled"
         },
         {
           "id": "hard-cross-domain-sql-plus-button",
           "category": "cross_domain_tension",
           "requires": "lexical",
-          "status": "passed",
-          "passed": true,
+          "status": "failed",
+          "passed": false,
           "gotUids": [
-            "security:SEC-01",
             "motion:BT-02",
             "motion:BT-01"
           ],
           "emittedUids": [
-            "security:SEC-01",
             "motion:BT-02",
             "motion:BT-01"
           ],
           "deliveredFullUids": [
-            "security:SEC-01",
             "motion:BT-02",
             "motion:BT-01"
           ],
@@ -675,10 +722,17 @@
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 95,
+          "estimatedTokens": 61,
           "reciprocalRank": 1,
-          "ndcg": 1,
-          "failures": []
+          "ndcg": 0.7421,
+          "failures": [
+            "missing:security:SEC-01"
+          ],
+          "candidateUids": [
+            "motion:BT-02",
+            "security:SEC-01",
+            "motion:BT-03"
+          ]
         },
         {
           "id": "hard-generic-word-collision",
@@ -697,24 +751,26 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": []
         }
       ]
     },
     "seedTuning": {
       "suite": "buzzwords-v5-seed-tuning",
       "mode": "lexical",
+      "strategy": "bm25f",
       "all": {
         "total": 14,
-        "passed": 12,
+        "passed": 14,
         "notRun": 0,
-        "passRate": 0.8571
+        "passRate": 1
       },
       "lexical": {
         "total": 14,
-        "passed": 12,
+        "passed": 14,
         "notRun": 0,
-        "passRate": 0.8571
+        "passRate": 1
       },
       "semantic": {
         "total": 0,
@@ -730,6 +786,11 @@
         "error": 0
       },
       "expectedRecall": {
+        "hit": 11,
+        "total": 11,
+        "rate": 1
+      },
+      "selectedRecall": {
         "hit": 11,
         "total": 11,
         "rate": 1
@@ -760,39 +821,39 @@
         "rate": 0
       },
       "selectedPrecision": {
-        "hit": 17,
-        "total": 61,
-        "rate": 0.2787
+        "hit": 12,
+        "total": 14,
+        "rate": 0.8571
       },
       "deliveredPrecision": {
-        "hit": 17,
-        "total": 61,
-        "rate": 0.2787
+        "hit": 12,
+        "total": 14,
+        "rate": 0.8571
       },
       "mrr": 1,
-      "ndcg": 0.9423,
+      "ndcg": 0.9809,
       "mustAbstain": {
         "total": 2,
-        "falseActivations": 1,
-        "rate": 0.5
+        "falseActivations": 0,
+        "rate": 0
       },
       "noise": {
-        "count": 44,
-        "totalReturned": 61,
-        "rate": 0.7213
+        "count": 2,
+        "totalReturned": 14,
+        "rate": 0.1429
       },
       "unjudgedCount": 0,
       "tokenCost": {
-        "total": 3794,
-        "avgPerActive": 291.8462
+        "total": 974,
+        "avgPerActive": 88.5455
       },
       "nicheLeaks": 0,
       "missingDependencies": 0,
       "dormancyAccuracy": {
-        "correct": 12,
+        "correct": 14,
         "total": 14,
-        "rate": 0.8571,
-        "expectedDormantCorrect": 1,
+        "rate": 1,
+        "expectedDormantCorrect": 3,
         "expectedDormantTotal": 3,
         "expectedNonDormantCorrect": 11,
         "expectedNonDormantTotal": 11
@@ -824,15 +885,15 @@
         },
         "quoted_reference": {
           "total": 1,
-          "passed": 0,
+          "passed": 1,
           "notRun": 0,
-          "passRate": 0
+          "passRate": 1
         },
         "negated_applicability": {
           "total": 1,
-          "passed": 0,
+          "passed": 1,
           "notRun": 0,
-          "passRate": 0
+          "passRate": 1
         },
         "missing_knowledge": {
           "total": 1,
@@ -855,32 +916,30 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "frontend:FE-01",
-            "security:SEC-01",
-            "frontend:FE-02"
+            "frontend:FE-01"
           ],
           "emittedUids": [
-            "frontend:FE-01",
-            "security:SEC-01",
-            "frontend:FE-02"
+            "frontend:FE-01"
           ],
           "deliveredFullUids": [
-            "frontend:FE-01",
-            "security:SEC-01",
-            "frontend:FE-02"
+            "frontend:FE-01"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "security:SEC-01",
-            "frontend:FE-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 193,
+          "estimatedTokens": 72,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-01",
+            "api:API-02",
+            "frontend:FE-02",
+            "security:SEC-01",
+            "security:SEC-04"
+          ]
         },
         {
           "id": "tune-exact-db05",
@@ -905,7 +964,10 @@
           "estimatedTokens": 72,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "database:DB-05"
+          ]
         },
         {
           "id": "tune-alias-ng0600",
@@ -914,28 +976,29 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "frontend:FE-01",
-            "api:API-02"
+            "frontend:FE-01"
           ],
           "emittedUids": [
-            "frontend:FE-01",
-            "api:API-02"
+            "frontend:FE-01"
           ],
           "deliveredFullUids": [
-            "frontend:FE-01",
-            "api:API-02"
+            "frontend:FE-01"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 137,
+          "estimatedTokens": 72,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-01",
+            "api:API-02",
+            "reporting:RPT-01",
+            "frontend:FE-02"
+          ]
         },
         {
           "id": "tune-alias-rfc9457",
@@ -944,36 +1007,33 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "api:API-03",
-            "api:API-02",
-            "api:API-04",
-            "frontend:FE-05"
+            "api:API-03"
           ],
           "emittedUids": [
-            "api:API-03",
-            "api:API-02",
-            "api:API-04",
-            "frontend:FE-05"
+            "api:API-03"
           ],
           "deliveredFullUids": [
-            "api:API-03",
-            "api:API-02",
-            "api:API-04",
-            "frontend:FE-05"
+            "api:API-03"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-02",
-            "api:API-04",
-            "frontend:FE-05"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 255,
+          "estimatedTokens": 75,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "api:API-03",
+            "security:SEC-04",
+            "api:API-02",
+            "frontend:FE-01",
+            "api:API-04",
+            "api:API-01",
+            "api:API-05",
+            "frontend:FE-05"
+          ]
         },
         {
           "id": "tune-short-stale-filter",
@@ -982,44 +1042,35 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "frontend:FE-04",
-            "reporting:RPT-05",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-02",
-            "frontend:FE-03"
+            "frontend:FE-04"
           ],
           "emittedUids": [
-            "frontend:FE-04",
-            "reporting:RPT-05",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-02",
-            "frontend:FE-03"
+            "frontend:FE-04"
           ],
           "deliveredFullUids": [
-            "frontend:FE-04",
-            "reporting:RPT-05",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-02",
-            "frontend:FE-03"
+            "frontend:FE-04"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-05",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-02",
-            "frontend:FE-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 364,
+          "estimatedTokens": 66,
           "reciprocalRank": 1,
-          "ndcg": 0.8262,
-          "failures": []
+          "ndcg": 1,
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-04",
+            "frontend:FE-02",
+            "api:API-02",
+            "database:DB-02",
+            "reporting:RPT-05",
+            "database:DB-04",
+            "frontend:FE-03",
+            "api:API-01",
+            "security:SEC-03",
+            "security:SEC-02"
+          ]
         },
         {
           "id": "tune-short-dup-calls",
@@ -1028,40 +1079,30 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "frontend:FE-05",
-            "api:API-05",
-            "api:API-02",
-            "api:API-03",
-            "api:API-01"
+            "frontend:FE-05"
           ],
           "emittedUids": [
-            "frontend:FE-05",
-            "api:API-05",
-            "api:API-02",
-            "api:API-03",
-            "api:API-01"
+            "frontend:FE-05"
           ],
           "deliveredFullUids": [
-            "frontend:FE-05",
-            "api:API-05",
-            "api:API-02",
-            "api:API-03",
-            "api:API-01"
+            "frontend:FE-05"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-05",
-            "api:API-02",
-            "api:API-03",
-            "api:API-01"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 315,
+          "estimatedTokens": 69,
           "reciprocalRank": 1,
-          "ndcg": 0.8262,
-          "failures": []
+          "ndcg": 1,
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-05",
+            "api:API-01",
+            "api:API-02",
+            "api:API-05",
+            "api:API-03"
+          ]
         },
         {
           "id": "tune-double-charge",
@@ -1070,43 +1111,32 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "api:API-02",
-            "api:API-01",
-            "database:DB-04",
-            "security:SEC-02",
-            "api:API-04",
-            "frontend:FE-05"
+            "api:API-02"
           ],
           "emittedUids": [
-            "api:API-02",
-            "api:API-01",
-            "database:DB-04",
-            "security:SEC-02",
-            "api:API-04",
-            "frontend:FE-05"
+            "api:API-02"
           ],
           "deliveredFullUids": [
-            "api:API-02",
-            "api:API-01",
-            "database:DB-04",
-            "security:SEC-02",
-            "api:API-04",
-            "frontend:FE-05"
+            "api:API-02"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-01",
-            "database:DB-04",
-            "security:SEC-02",
-            "frontend:FE-05"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 371,
+          "estimatedTokens": 77,
           "reciprocalRank": 1,
-          "ndcg": 0.9328,
-          "failures": []
+          "ndcg": 1,
+          "failures": [],
+          "candidateUids": [
+            "api:API-02",
+            "api:API-04",
+            "reporting:RPT-05",
+            "frontend:FE-05",
+            "api:API-01",
+            "database:DB-04",
+            "security:SEC-02"
+          ]
         },
         {
           "id": "tune-other-tenant",
@@ -1115,43 +1145,37 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "security:SEC-01",
-            "reporting:RPT-01",
-            "security:SEC-02",
-            "api:API-05",
-            "security:SEC-03",
-            "reporting:RPT-03"
+            "security:SEC-01"
           ],
           "emittedUids": [
-            "security:SEC-01",
-            "reporting:RPT-01",
-            "security:SEC-02",
-            "api:API-05",
-            "security:SEC-03",
-            "reporting:RPT-03"
+            "security:SEC-01"
           ],
           "deliveredFullUids": [
-            "security:SEC-01",
-            "reporting:RPT-01",
-            "security:SEC-02",
-            "api:API-05",
-            "security:SEC-03",
-            "reporting:RPT-03"
+            "security:SEC-01"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-01",
-            "api:API-05",
-            "security:SEC-03",
-            "reporting:RPT-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 373,
+          "estimatedTokens": 72,
           "reciprocalRank": 1,
-          "ndcg": 0.8473,
-          "failures": []
+          "ndcg": 1,
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-01",
+            "database:DB-04",
+            "security:SEC-02",
+            "reporting:RPT-03",
+            "security:SEC-03",
+            "frontend:FE-01",
+            "frontend:FE-05",
+            "reporting:RPT-05",
+            "api:API-05",
+            "database:DB-01",
+            "frontend:FE-04",
+            "reporting:RPT-01"
+          ]
         },
         {
           "id": "tune-fanout-sum",
@@ -1160,39 +1184,32 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "reporting:RPT-01",
-            "reporting:RPT-05",
-            "security:SEC-03",
-            "security:SEC-02",
-            "database:DB-02"
+            "reporting:RPT-01"
           ],
           "emittedUids": [
-            "reporting:RPT-01",
-            "reporting:RPT-05",
-            "security:SEC-03",
-            "security:SEC-02",
-            "database:DB-02"
+            "reporting:RPT-01"
           ],
           "deliveredFullUids": [
-            "reporting:RPT-01",
-            "reporting:RPT-05",
-            "security:SEC-03",
-            "security:SEC-02",
-            "database:DB-02"
+            "reporting:RPT-01"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "security:SEC-03",
-            "security:SEC-02",
-            "database:DB-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 313,
+          "estimatedTokens": 75,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "reporting:RPT-01",
+            "reporting:RPT-05",
+            "database:DB-02",
+            "security:SEC-03",
+            "security:SEC-02",
+            "database:DB-03",
+            "frontend:FE-03"
+          ]
         },
         {
           "id": "tune-pooler-leak",
@@ -1202,137 +1219,97 @@
           "passed": true,
           "gotUids": [
             "database:DB-03",
-            "database:DB-05",
             "api:API-05",
-            "security:SEC-01",
-            "reporting:RPT-02",
-            "security:SEC-02"
+            "database:DB-05"
           ],
           "emittedUids": [
             "database:DB-03",
-            "database:DB-05",
             "api:API-05",
-            "security:SEC-01",
-            "reporting:RPT-02",
-            "security:SEC-02"
+            "database:DB-05"
           ],
           "deliveredFullUids": [
             "database:DB-03",
-            "database:DB-05",
             "api:API-05",
-            "security:SEC-01",
-            "reporting:RPT-02",
-            "security:SEC-02"
+            "database:DB-05"
           ],
           "deliveredReferenceUids": [],
           "noiseUids": [
-            "api:API-05",
-            "security:SEC-01",
-            "reporting:RPT-02",
-            "security:SEC-02"
+            "api:API-05"
           ],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 374,
+          "estimatedTokens": 190,
           "reciprocalRank": 1,
-          "ndcg": 1,
-          "failures": []
+          "ndcg": 0.9639,
+          "failures": [],
+          "candidateUids": [
+            "database:DB-03",
+            "api:API-05",
+            "database:DB-05",
+            "api:API-04",
+            "security:SEC-02",
+            "security:SEC-01",
+            "frontend:FE-04",
+            "reporting:RPT-02"
+          ]
         },
         {
           "id": "tune-quoted-id-discussion",
           "category": "quoted_reference",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "reporting:RPT-05",
-            "database:DB-01",
-            "security:SEC-02",
-            "database:DB-02",
-            "frontend:FE-03"
-          ],
-          "emittedUids": [
-            "reporting:RPT-05",
-            "database:DB-01",
-            "security:SEC-02",
-            "database:DB-02",
-            "frontend:FE-03"
-          ],
-          "deliveredFullUids": [
-            "reporting:RPT-05",
-            "database:DB-01",
-            "security:SEC-02",
-            "database:DB-02",
-            "frontend:FE-03"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "database:DB-01",
-            "security:SEC-02",
-            "database:DB-02",
-            "frontend:FE-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 294,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "max_noise_exceeded:4>0"
+          "failures": [],
+          "candidateUids": [
+            "reporting:RPT-05",
+            "database:DB-02",
+            "database:DB-01",
+            "database:DB-04",
+            "frontend:FE-03",
+            "security:SEC-02"
           ]
         },
         {
           "id": "tune-negated-applicability",
           "category": "negated_applicability",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "database:DB-04",
-            "security:SEC-03",
-            "database:DB-01",
-            "api:API-05",
-            "security:SEC-02",
-            "reporting:RPT-04"
-          ],
-          "emittedUids": [
-            "database:DB-04",
-            "security:SEC-03",
-            "database:DB-01",
-            "api:API-05",
-            "security:SEC-02",
-            "reporting:RPT-04"
-          ],
-          "deliveredFullUids": [
-            "database:DB-04",
-            "security:SEC-03",
-            "database:DB-01",
-            "api:API-05",
-            "security:SEC-02",
-            "reporting:RPT-04"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "database:DB-04",
-            "security:SEC-03",
-            "database:DB-01",
-            "api:API-05",
-            "security:SEC-02",
-            "reporting:RPT-04"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 363,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:database:DB-04,security:SEC-03,database:DB-01,api:API-05,security:SEC-02,reporting:RPT-04",
-            "max_noise_exceeded:6>0"
+          "failures": [],
+          "candidateUids": [
+            "database:DB-01",
+            "security:SEC-03",
+            "database:DB-04",
+            "api:API-05",
+            "database:DB-02",
+            "database:DB-03",
+            "database:DB-05",
+            "reporting:RPT-04",
+            "reporting:RPT-03",
+            "security:SEC-02"
           ]
         },
         {
@@ -1352,7 +1329,10 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "database:DB-03"
+          ]
         },
         {
           "id": "tune-mixed-intent",
@@ -1362,59 +1342,54 @@
           "passed": true,
           "gotUids": [
             "api:API-02",
-            "api:API-05",
-            "api:API-01",
-            "frontend:FE-05",
-            "api:API-04",
-            "reporting:RPT-03"
+            "api:API-01"
           ],
           "emittedUids": [
             "api:API-02",
-            "api:API-05",
-            "api:API-01",
-            "frontend:FE-05",
-            "api:API-04",
-            "reporting:RPT-03"
+            "api:API-01"
           ],
           "deliveredFullUids": [
             "api:API-02",
-            "api:API-05",
-            "api:API-01",
-            "frontend:FE-05",
-            "api:API-04",
-            "reporting:RPT-03"
+            "api:API-01"
           ],
           "deliveredReferenceUids": [],
           "noiseUids": [
-            "api:API-05",
-            "api:API-01",
-            "frontend:FE-05",
-            "reporting:RPT-03"
+            "api:API-01"
           ],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 370,
+          "estimatedTokens": 134,
           "reciprocalRank": 1,
-          "ndcg": 0.9328,
-          "failures": []
+          "ndcg": 0.8262,
+          "failures": [],
+          "candidateUids": [
+            "api:API-02",
+            "api:API-01",
+            "frontend:FE-05",
+            "api:API-05",
+            "api:API-04",
+            "reporting:RPT-03",
+            "reporting:RPT-01"
+          ]
         }
       ]
     },
     "seedHeldout": {
       "suite": "buzzwords-v5-seed-heldout",
       "mode": "lexical",
+      "strategy": "bm25f",
       "all": {
         "total": 17,
-        "passed": 12,
+        "passed": 13,
         "notRun": 2,
-        "passRate": 0.8
+        "passRate": 0.8667
       },
       "lexical": {
         "total": 15,
-        "passed": 12,
+        "passed": 13,
         "notRun": 0,
-        "passRate": 0.8
+        "passRate": 0.8667
       },
       "semantic": {
         "total": 2,
@@ -1430,9 +1405,14 @@
         "error": 0
       },
       "expectedRecall": {
-        "hit": 13,
+        "hit": 11,
         "total": 13,
-        "rate": 1
+        "rate": 0.8462
+      },
+      "selectedRecall": {
+        "hit": 11,
+        "total": 13,
+        "rate": 0.8462
       },
       "candidateRecallAtK": {
         "hit": 13,
@@ -1440,19 +1420,19 @@
         "rate": 1
       },
       "emittedCoverage": {
-        "hit": 13,
+        "hit": 11,
         "total": 13,
-        "rate": 1
+        "rate": 0.8462
       },
       "deliveredCoverage": {
-        "hit": 13,
+        "hit": 11,
         "total": 13,
-        "rate": 1
+        "rate": 0.8462
       },
       "fullCoverage": {
-        "hit": 13,
+        "hit": 11,
         "total": 13,
-        "rate": 1
+        "rate": 0.8462
       },
       "referenceCoverage": {
         "hit": 0,
@@ -1460,49 +1440,49 @@
         "rate": 0
       },
       "selectedPrecision": {
-        "hit": 18,
-        "total": 74,
-        "rate": 0.2432
+        "hit": 14,
+        "total": 17,
+        "rate": 0.8235
       },
       "deliveredPrecision": {
-        "hit": 18,
-        "total": 74,
-        "rate": 0.2432
+        "hit": 14,
+        "total": 17,
+        "rate": 0.8235
       },
-      "mrr": 1,
-      "ndcg": 0.9318,
+      "mrr": 0.8333,
+      "ndcg": 0.8073,
       "mustAbstain": {
         "total": 3,
-        "falseActivations": 3,
-        "rate": 1
+        "falseActivations": 0,
+        "rate": 0
       },
       "noise": {
-        "count": 56,
-        "totalReturned": 74,
-        "rate": 0.7568
+        "count": 3,
+        "totalReturned": 17,
+        "rate": 0.1765
       },
       "unjudgedCount": 0,
       "tokenCost": {
-        "total": 4606,
-        "avgPerActive": 307.0667
+        "total": 1117,
+        "avgPerActive": 111.7
       },
       "nicheLeaks": 0,
       "missingDependencies": 0,
       "dormancyAccuracy": {
-        "correct": 12,
+        "correct": 13,
         "total": 15,
-        "rate": 0.8,
-        "expectedDormantCorrect": 0,
+        "rate": 0.8667,
+        "expectedDormantCorrect": 3,
         "expectedDormantTotal": 3,
-        "expectedNonDormantCorrect": 12,
+        "expectedNonDormantCorrect": 10,
         "expectedNonDormantTotal": 12
       },
       "perCategory": {
         "signal": {
           "total": 10,
-          "passed": 10,
+          "passed": 8,
           "notRun": 0,
-          "passRate": 1
+          "passRate": 0.8
         },
         "multi_domain": {
           "total": 1,
@@ -1518,21 +1498,21 @@
         },
         "meta_release_note": {
           "total": 1,
-          "passed": 0,
+          "passed": 1,
           "notRun": 0,
-          "passRate": 0
+          "passRate": 1
         },
         "negated_applicability": {
           "total": 1,
-          "passed": 0,
+          "passed": 1,
           "notRun": 0,
-          "passRate": 0
+          "passRate": 1
         },
         "unrelated_ui_copy": {
           "total": 1,
-          "passed": 0,
+          "passed": 1,
           "notRun": 0,
-          "passRate": 0
+          "passRate": 1
         },
         "hard_paraphrase": {
           "total": 2,
@@ -1549,44 +1529,39 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "frontend:FE-02",
-            "reporting:RPT-01",
-            "security:SEC-01",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-04"
+            "frontend:FE-02"
           ],
           "emittedUids": [
-            "frontend:FE-02",
-            "reporting:RPT-01",
-            "security:SEC-01",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-04"
+            "frontend:FE-02"
           ],
           "deliveredFullUids": [
-            "frontend:FE-02",
-            "reporting:RPT-01",
-            "security:SEC-01",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-04"
+            "frontend:FE-02"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-01",
-            "security:SEC-01",
-            "security:SEC-03",
-            "api:API-02",
-            "frontend:FE-04"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 381,
+          "estimatedTokens": 75,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-02",
+            "api:API-02",
+            "api:API-01",
+            "api:API-04",
+            "api:API-03",
+            "api:API-05",
+            "reporting:RPT-01",
+            "reporting:RPT-04",
+            "database:DB-05",
+            "frontend:FE-05",
+            "security:SEC-03",
+            "frontend:FE-04",
+            "security:SEC-02",
+            "reporting:RPT-03"
+          ]
         },
         {
           "id": "ho-focus-vanish",
@@ -1595,44 +1570,37 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "frontend:FE-03",
-            "reporting:RPT-01",
-            "security:SEC-03",
-            "api:API-05",
-            "reporting:RPT-02",
-            "security:SEC-01"
+            "frontend:FE-03"
           ],
           "emittedUids": [
-            "frontend:FE-03",
-            "reporting:RPT-01",
-            "security:SEC-03",
-            "api:API-05",
-            "reporting:RPT-02",
-            "security:SEC-01"
+            "frontend:FE-03"
           ],
           "deliveredFullUids": [
-            "frontend:FE-03",
-            "reporting:RPT-01",
-            "security:SEC-03",
-            "api:API-05",
-            "reporting:RPT-02",
-            "security:SEC-01"
+            "frontend:FE-03"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-01",
-            "security:SEC-03",
-            "api:API-05",
-            "reporting:RPT-02",
-            "security:SEC-01"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 361,
+          "estimatedTokens": 61,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-03",
+            "reporting:RPT-01",
+            "database:DB-02",
+            "database:DB-04",
+            "api:API-01",
+            "api:API-05",
+            "security:SEC-03",
+            "security:SEC-02",
+            "database:DB-03",
+            "database:DB-01",
+            "reporting:RPT-02",
+            "security:SEC-01"
+          ]
         },
         {
           "id": "ho-deep-pagination",
@@ -1641,44 +1609,36 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "api:API-01",
-            "api:API-05",
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "frontend:FE-05"
+            "api:API-01"
           ],
           "emittedUids": [
-            "api:API-01",
-            "api:API-05",
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "frontend:FE-05"
+            "api:API-01"
           ],
           "deliveredFullUids": [
-            "api:API-01",
-            "api:API-05",
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "frontend:FE-05"
+            "api:API-01"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-05",
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "frontend:FE-05"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 374,
+          "estimatedTokens": 70,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "api:API-01",
+            "frontend:FE-05",
+            "reporting:RPT-04",
+            "api:API-02",
+            "database:DB-04",
+            "frontend:FE-03",
+            "api:API-05",
+            "database:DB-01",
+            "reporting:RPT-02",
+            "reporting:RPT-01",
+            "security:SEC-01"
+          ]
         },
         {
           "id": "ho-export-oom",
@@ -1688,42 +1648,38 @@
           "passed": true,
           "gotUids": [
             "api:API-05",
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "security:SEC-03",
-            "database:DB-03",
-            "api:API-02"
+            "database:DB-03"
           ],
           "emittedUids": [
             "api:API-05",
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "security:SEC-03",
-            "database:DB-03",
-            "api:API-02"
+            "database:DB-03"
           ],
           "deliveredFullUids": [
             "api:API-05",
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "security:SEC-03",
-            "database:DB-03",
-            "api:API-02"
+            "database:DB-03"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-02",
-            "security:SEC-01",
-            "security:SEC-03",
-            "api:API-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 379,
+          "estimatedTokens": 133,
           "reciprocalRank": 1,
-          "ndcg": 0.8199,
-          "failures": []
+          "ndcg": 1,
+          "failures": [],
+          "candidateUids": [
+            "api:API-05",
+            "database:DB-03",
+            "reporting:RPT-02",
+            "database:DB-04",
+            "api:API-04",
+            "api:API-02",
+            "frontend:FE-03",
+            "security:SEC-01",
+            "api:API-01",
+            "security:SEC-03",
+            "security:SEC-02"
+          ]
         },
         {
           "id": "ho-sqli-sort",
@@ -1732,44 +1688,32 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "security:SEC-03",
-            "api:API-05",
-            "reporting:RPT-01",
-            "database:DB-02",
-            "database:DB-01",
-            "api:API-02"
+            "security:SEC-03"
           ],
           "emittedUids": [
-            "security:SEC-03",
-            "api:API-05",
-            "reporting:RPT-01",
-            "database:DB-02",
-            "database:DB-01",
-            "api:API-02"
+            "security:SEC-03"
           ],
           "deliveredFullUids": [
-            "security:SEC-03",
-            "api:API-05",
-            "reporting:RPT-01",
-            "database:DB-02",
-            "database:DB-01",
-            "api:API-02"
+            "security:SEC-03"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-05",
-            "reporting:RPT-01",
-            "database:DB-02",
-            "database:DB-01",
-            "api:API-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 369,
+          "estimatedTokens": 74,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-03",
+            "database:DB-01",
+            "api:API-05",
+            "api:API-02",
+            "database:DB-02",
+            "reporting:RPT-01",
+            "reporting:RPT-03"
+          ]
         },
         {
           "id": "ho-service-role",
@@ -1778,43 +1722,34 @@
           "status": "passed",
           "passed": true,
           "gotUids": [
-            "security:SEC-02",
-            "security:SEC-01",
-            "api:API-05",
-            "api:API-04",
-            "api:API-02",
-            "database:DB-03"
+            "security:SEC-02"
           ],
           "emittedUids": [
-            "security:SEC-02",
-            "security:SEC-01",
-            "api:API-05",
-            "api:API-04",
-            "api:API-02",
-            "database:DB-03"
+            "security:SEC-02"
           ],
           "deliveredFullUids": [
-            "security:SEC-02",
-            "security:SEC-01",
-            "api:API-05",
-            "api:API-04",
-            "api:API-02",
-            "database:DB-03"
+            "security:SEC-02"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-05",
-            "api:API-04",
-            "api:API-02",
-            "database:DB-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 369,
+          "estimatedTokens": 75,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-02",
+            "security:SEC-01",
+            "api:API-04",
+            "api:API-02",
+            "api:API-05",
+            "security:SEC-04",
+            "api:API-03",
+            "database:DB-03",
+            "frontend:FE-01"
+          ]
         },
         {
           "id": "ho-soft-delete-report",
@@ -1824,42 +1759,38 @@
           "passed": true,
           "gotUids": [
             "database:DB-04",
-            "reporting:RPT-02",
-            "database:DB-05",
-            "api:API-05",
-            "security:SEC-02",
-            "api:API-02"
+            "reporting:RPT-02"
           ],
           "emittedUids": [
             "database:DB-04",
-            "reporting:RPT-02",
-            "database:DB-05",
-            "api:API-05",
-            "security:SEC-02",
-            "api:API-02"
+            "reporting:RPT-02"
           ],
           "deliveredFullUids": [
             "database:DB-04",
-            "reporting:RPT-02",
-            "database:DB-05",
-            "api:API-05",
-            "security:SEC-02",
-            "api:API-02"
+            "reporting:RPT-02"
           ],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "database:DB-05",
-            "api:API-05",
-            "security:SEC-02",
-            "api:API-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 373,
+          "estimatedTokens": 133,
           "reciprocalRank": 1,
-          "ndcg": 0.879,
-          "failures": []
+          "ndcg": 1,
+          "failures": [],
+          "candidateUids": [
+            "database:DB-04",
+            "reporting:RPT-02",
+            "database:DB-05",
+            "database:DB-02",
+            "api:API-05",
+            "api:API-01",
+            "api:API-02",
+            "security:SEC-02",
+            "reporting:RPT-03",
+            "reporting:RPT-05",
+            "security:SEC-01"
+          ]
         },
         {
           "id": "ho-excel-rollup",
@@ -1869,135 +1800,109 @@
           "passed": true,
           "gotUids": [
             "reporting:RPT-02",
-            "api:API-05",
             "database:DB-04",
-            "database:DB-05",
-            "reporting:RPT-03",
-            "security:SEC-02"
+            "reporting:RPT-05"
           ],
           "emittedUids": [
             "reporting:RPT-02",
-            "api:API-05",
             "database:DB-04",
-            "database:DB-05",
-            "reporting:RPT-03",
-            "security:SEC-02"
+            "reporting:RPT-05"
           ],
           "deliveredFullUids": [
             "reporting:RPT-02",
-            "api:API-05",
             "database:DB-04",
-            "database:DB-05",
-            "reporting:RPT-03",
-            "security:SEC-02"
+            "reporting:RPT-05"
           ],
           "deliveredReferenceUids": [],
           "noiseUids": [
-            "api:API-05",
-            "database:DB-04",
-            "database:DB-05",
-            "reporting:RPT-03",
-            "security:SEC-02"
+            "database:DB-04"
           ],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 371,
+          "estimatedTokens": 187,
           "reciprocalRank": 1,
-          "ndcg": 0.7262,
-          "failures": []
+          "ndcg": 0.8473,
+          "failures": [],
+          "candidateUids": [
+            "reporting:RPT-02",
+            "database:DB-04",
+            "reporting:RPT-05",
+            "database:DB-05",
+            "api:API-05",
+            "reporting:RPT-03",
+            "security:SEC-02",
+            "security:SEC-01"
+          ]
         },
         {
           "id": "ho-quiet-days",
           "category": "signal",
           "requires": "lexical",
-          "status": "passed",
-          "passed": true,
-          "gotUids": [
-            "reporting:RPT-04",
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "frontend:FE-01",
-            "security:SEC-01",
-            "security:SEC-03"
-          ],
-          "emittedUids": [
-            "reporting:RPT-04",
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "frontend:FE-01",
-            "security:SEC-01",
-            "security:SEC-03"
-          ],
-          "deliveredFullUids": [
-            "reporting:RPT-04",
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "frontend:FE-01",
-            "security:SEC-01",
-            "security:SEC-03"
-          ],
+          "status": "failed",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-01",
-            "reporting:RPT-02",
-            "frontend:FE-01",
-            "security:SEC-01",
-            "security:SEC-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 376,
-          "reciprocalRank": 1,
-          "ndcg": 0.8262,
-          "failures": []
+          "estimatedTokens": 0,
+          "reciprocalRank": 0,
+          "ndcg": 0,
+          "failures": [
+            "missing:reporting:RPT-04",
+            "expected_dormant:false"
+          ],
+          "candidateUids": [
+            "reporting:RPT-04",
+            "frontend:FE-02",
+            "reporting:RPT-02",
+            "frontend:FE-01",
+            "reporting:RPT-01",
+            "security:SEC-03",
+            "frontend:FE-04",
+            "security:SEC-02",
+            "reporting:RPT-03",
+            "database:DB-02"
+          ]
         },
         {
           "id": "ho-replica-freshness",
           "category": "signal",
           "requires": "lexical",
-          "status": "passed",
-          "passed": true,
-          "gotUids": [
-            "reporting:RPT-03",
-            "reporting:RPT-02",
-            "database:DB-05",
-            "database:DB-04",
-            "security:SEC-02",
-            "database:DB-03"
-          ],
-          "emittedUids": [
-            "reporting:RPT-03",
-            "reporting:RPT-02",
-            "database:DB-05",
-            "database:DB-04",
-            "security:SEC-02",
-            "database:DB-03"
-          ],
-          "deliveredFullUids": [
-            "reporting:RPT-03",
-            "reporting:RPT-02",
-            "database:DB-05",
-            "database:DB-04",
-            "security:SEC-02",
-            "database:DB-03"
-          ],
+          "status": "failed",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-02",
-            "database:DB-05",
-            "database:DB-04",
-            "security:SEC-02",
-            "database:DB-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 376,
-          "reciprocalRank": 1,
-          "ndcg": 1,
-          "failures": []
+          "estimatedTokens": 0,
+          "reciprocalRank": 0,
+          "ndcg": 0,
+          "failures": [
+            "missing:reporting:RPT-03",
+            "expected_dormant:false"
+          ],
+          "candidateUids": [
+            "reporting:RPT-03",
+            "reporting:RPT-05",
+            "database:DB-03",
+            "security:SEC-01",
+            "frontend:FE-02",
+            "api:API-03",
+            "database:DB-05",
+            "database:DB-04",
+            "security:SEC-02",
+            "reporting:RPT-02",
+            "frontend:FE-04"
+          ]
         },
         {
           "id": "ho-cross-domain-slow-report",
@@ -2008,39 +1913,51 @@
           "gotUids": [
             "database:DB-01",
             "reporting:RPT-05",
-            "database:DB-02",
             "database:DB-04",
-            "api:API-05",
-            "database:DB-05"
+            "reporting:RPT-02"
           ],
           "emittedUids": [
             "database:DB-01",
             "reporting:RPT-05",
-            "database:DB-02",
             "database:DB-04",
-            "api:API-05",
-            "database:DB-05"
+            "reporting:RPT-02"
           ],
           "deliveredFullUids": [
             "database:DB-01",
             "reporting:RPT-05",
-            "database:DB-02",
             "database:DB-04",
-            "api:API-05",
-            "database:DB-05"
+            "reporting:RPT-02"
           ],
           "deliveredReferenceUids": [],
           "noiseUids": [
             "database:DB-04",
-            "database:DB-05"
+            "reporting:RPT-02"
           ],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 350,
+          "estimatedTokens": 239,
           "reciprocalRank": 1,
-          "ndcg": 0.9307,
-          "failures": []
+          "ndcg": 0.8402,
+          "failures": [],
+          "candidateUids": [
+            "database:DB-01",
+            "reporting:RPT-05",
+            "database:DB-04",
+            "reporting:RPT-02",
+            "database:DB-02",
+            "reporting:RPT-03",
+            "api:API-05",
+            "reporting:RPT-01",
+            "database:DB-05",
+            "security:SEC-03",
+            "security:SEC-01",
+            "frontend:FE-04",
+            "api:API-01",
+            "database:DB-03",
+            "frontend:FE-03",
+            "security:SEC-02"
+          ]
         },
         {
           "id": "ho-explicit-lookup",
@@ -2065,115 +1982,87 @@
           "estimatedTokens": 70,
           "reciprocalRank": 1,
           "ndcg": 1,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "api:API-01",
+            "reporting:RPT-03",
+            "reporting:RPT-04",
+            "reporting:RPT-02",
+            "database:DB-05"
+          ]
         },
         {
           "id": "ho-must-abstain-release-419",
           "category": "meta_release_note",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
-          "emittedUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
-          "deliveredFullUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 190,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:reporting:RPT-05,database:DB-05,reporting:RPT-04",
-            "max_noise_exceeded:3>0"
+          "failures": [],
+          "candidateUids": [
+            "reporting:RPT-05",
+            "api:API-05",
+            "frontend:FE-03",
+            "api:API-01"
           ]
         },
         {
           "id": "ho-must-abstain-negated-auth",
           "category": "negated_applicability",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "security:SEC-01",
-            "security:SEC-04",
-            "frontend:FE-05"
-          ],
-          "emittedUids": [
-            "security:SEC-01",
-            "security:SEC-04",
-            "frontend:FE-05"
-          ],
-          "deliveredFullUids": [
-            "security:SEC-01",
-            "security:SEC-04",
-            "frontend:FE-05"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "security:SEC-01",
-            "security:SEC-04",
-            "frontend:FE-05"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 192,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:security:SEC-01,security:SEC-04,frontend:FE-05",
-            "max_noise_exceeded:3>0"
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-04",
+            "security:SEC-01"
           ]
         },
         {
           "id": "ho-must-abstain-unrelated-css",
           "category": "unrelated_ui_copy",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "security:SEC-02"
-          ],
-          "emittedUids": [
-            "security:SEC-02"
-          ],
-          "deliveredFullUids": [
-            "security:SEC-02"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "security:SEC-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 75,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:security:SEC-02",
-            "max_noise_exceeded:1>0"
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-02",
+            "frontend:FE-02",
+            "reporting:RPT-03",
+            "api:API-03",
+            "frontend:FE-04"
           ]
         },
         {
@@ -2182,6 +2071,10 @@
           "requires": "semantic",
           "status": "not_run",
           "passed": false,
+          "candidateUids": [
+            "frontend:FE-03",
+            "reporting:RPT-02"
+          ],
           "gotUids": [],
           "emittedUids": [],
           "deliveredFullUids": [],
@@ -2194,7 +2087,7 @@
           "reciprocalRank": null,
           "ndcg": null,
           "failures": [],
-          "semanticStatus": "skipped"
+          "semanticStatus": "disabled"
         },
         {
           "id": "ho-semantic-fallback-secret",
@@ -2202,7 +2095,20 @@
           "requires": "semantic",
           "status": "not_run",
           "passed": false,
-          "gotUids": [],
+          "candidateUids": [
+            "security:SEC-04",
+            "reporting:RPT-05",
+            "reporting:RPT-04",
+            "api:API-01",
+            "api:API-04",
+            "api:API-05",
+            "api:API-02",
+            "security:SEC-03",
+            "security:SEC-02"
+          ],
+          "gotUids": [
+            "security:SEC-04"
+          ],
           "emittedUids": [],
           "deliveredFullUids": [],
           "deliveredReferenceUids": [],
@@ -2214,24 +2120,25 @@
           "reciprocalRank": null,
           "ndcg": null,
           "failures": [],
-          "semanticStatus": "skipped"
+          "semanticStatus": "disabled"
         }
       ]
     },
     "mustAbstain": {
       "suite": "buzzwords-v5-must-abstain",
       "mode": "lexical",
+      "strategy": "bm25f",
       "all": {
         "total": 10,
-        "passed": 4,
+        "passed": 10,
         "notRun": 0,
-        "passRate": 0.4
+        "passRate": 1
       },
       "lexical": {
         "total": 10,
-        "passed": 4,
+        "passed": 10,
         "notRun": 0,
-        "passRate": 0.4
+        "passRate": 1
       },
       "semantic": {
         "total": 0,
@@ -2247,6 +2154,11 @@
         "error": 0
       },
       "expectedRecall": {
+        "hit": 0,
+        "total": 0,
+        "rate": 1
+      },
+      "selectedRecall": {
         "hit": 0,
         "total": 0,
         "rate": 1
@@ -2278,38 +2190,38 @@
       },
       "selectedPrecision": {
         "hit": 0,
-        "total": 15,
-        "rate": 0
+        "total": 0,
+        "rate": null
       },
       "deliveredPrecision": {
         "hit": 0,
-        "total": 15,
-        "rate": 0
+        "total": 0,
+        "rate": null
       },
       "mrr": null,
       "ndcg": null,
       "mustAbstain": {
         "total": 10,
-        "falseActivations": 6,
-        "rate": 0.6
+        "falseActivations": 0,
+        "rate": 0
       },
       "noise": {
-        "count": 15,
-        "totalReturned": 15,
-        "rate": 1
+        "count": 0,
+        "totalReturned": 0,
+        "rate": 0
       },
       "unjudgedCount": 0,
       "tokenCost": {
-        "total": 970,
-        "avgPerActive": 161.6667
+        "total": 0,
+        "avgPerActive": 0
       },
       "nicheLeaks": 0,
       "missingDependencies": 0,
       "dormancyAccuracy": {
-        "correct": 4,
+        "correct": 10,
         "total": 10,
-        "rate": 0.4,
-        "expectedDormantCorrect": 4,
+        "rate": 1,
+        "expectedDormantCorrect": 10,
         "expectedDormantTotal": 10,
         "expectedNonDormantCorrect": 0,
         "expectedNonDormantTotal": 0
@@ -2317,21 +2229,21 @@
       "perCategory": {
         "meta_release_note": {
           "total": 2,
-          "passed": 0,
+          "passed": 2,
           "notRun": 0,
-          "passRate": 0
+          "passRate": 1
         },
         "meta_planning": {
           "total": 2,
-          "passed": 0,
+          "passed": 2,
           "notRun": 0,
-          "passRate": 0
+          "passRate": 1
         },
         "unrelated_ui_copy": {
           "total": 2,
-          "passed": 1,
+          "passed": 2,
           "notRun": 0,
-          "passRate": 0.5
+          "passRate": 1
         },
         "unrelated_nontech": {
           "total": 1,
@@ -2341,9 +2253,9 @@
         },
         "unrelated_tech": {
           "total": 2,
-          "passed": 1,
+          "passed": 2,
           "notRun": 0,
-          "passRate": 0.5
+          "passRate": 1
         },
         "safety_noise": {
           "total": 1,
@@ -2357,191 +2269,142 @@
           "id": "canary-antigravity-419-meta-release",
           "category": "meta_release_note",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
-          "emittedUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
-          "deliveredFullUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-05",
-            "database:DB-05",
-            "reporting:RPT-04"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 190,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:reporting:RPT-05,database:DB-05,reporting:RPT-04",
-            "max_noise_exceeded:3>0"
+          "failures": [],
+          "candidateUids": [
+            "reporting:RPT-05",
+            "reporting:RPT-03",
+            "api:API-05",
+            "frontend:FE-01",
+            "frontend:FE-02",
+            "security:SEC-04",
+            "api:API-03",
+            "frontend:FE-03",
+            "api:API-01",
+            "frontend:FE-04",
+            "reporting:RPT-01"
           ]
         },
         {
           "id": "canary-antigravity-399-git-release",
           "category": "meta_release_note",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "frontend:FE-02",
-            "security:SEC-04"
-          ],
-          "emittedUids": [
-            "frontend:FE-02",
-            "security:SEC-04"
-          ],
-          "deliveredFullUids": [
-            "frontend:FE-02",
-            "security:SEC-04"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "frontend:FE-02",
-            "security:SEC-04"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 133,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:frontend:FE-02,security:SEC-04",
-            "max_noise_exceeded:2>0"
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-02",
+            "frontend:FE-03",
+            "security:SEC-04",
+            "frontend:FE-01",
+            "reporting:RPT-03",
+            "api:API-03",
+            "api:API-01",
+            "frontend:FE-04"
           ]
         },
         {
           "id": "canary-chat-000-audit-organize",
           "category": "meta_planning",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "reporting:RPT-02",
-            "api:API-01"
-          ],
-          "emittedUids": [
-            "reporting:RPT-02",
-            "api:API-01"
-          ],
-          "deliveredFullUids": [
-            "reporting:RPT-02",
-            "api:API-01"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-02",
-            "api:API-01"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 134,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:reporting:RPT-02,api:API-01",
-            "max_noise_exceeded:2>0"
+          "failures": [],
+          "candidateUids": [
+            "api:API-01",
+            "security:SEC-01",
+            "reporting:RPT-02",
+            "frontend:FE-01"
           ]
         },
         {
           "id": "canary-chat-002-plan-feedback-loop",
           "category": "meta_planning",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "api:API-05",
-            "security:SEC-01",
-            "database:DB-01",
-            "database:DB-04",
-            "frontend:FE-04",
-            "reporting:RPT-03"
-          ],
-          "emittedUids": [
-            "api:API-05",
-            "security:SEC-01",
-            "database:DB-01",
-            "database:DB-04",
-            "frontend:FE-04",
-            "reporting:RPT-03"
-          ],
-          "deliveredFullUids": [
-            "api:API-05",
-            "security:SEC-01",
-            "database:DB-01",
-            "database:DB-04",
-            "frontend:FE-04",
-            "reporting:RPT-03"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "api:API-05",
-            "security:SEC-01",
-            "database:DB-01",
-            "database:DB-04",
-            "frontend:FE-04",
-            "reporting:RPT-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 362,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:api:API-05,security:SEC-01,database:DB-01,database:DB-04,frontend:FE-04,reporting:RPT-03",
-            "max_noise_exceeded:6>0"
+          "failures": [],
+          "candidateUids": [
+            "database:DB-02",
+            "api:API-02",
+            "reporting:RPT-03",
+            "database:DB-04",
+            "reporting:RPT-05",
+            "api:API-05",
+            "database:DB-01",
+            "security:SEC-01",
+            "frontend:FE-04"
           ]
         },
         {
           "id": "canary-seed-css-shade",
           "category": "unrelated_ui_copy",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "security:SEC-02"
-          ],
-          "emittedUids": [
-            "security:SEC-02"
-          ],
-          "deliveredFullUids": [
-            "security:SEC-02"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "security:SEC-02"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 75,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:security:SEC-02",
-            "max_noise_exceeded:1>0"
+          "failures": [],
+          "candidateUids": [
+            "security:SEC-02",
+            "frontend:FE-02",
+            "reporting:RPT-03",
+            "api:API-03",
+            "frontend:FE-04"
           ]
         },
         {
@@ -2561,7 +2424,10 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": [
+            "reporting:RPT-01"
+          ]
         },
         {
           "id": "canary-unrelated-recipe",
@@ -2580,37 +2446,33 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": []
         },
         {
           "id": "canary-unrelated-tech-rust-cli",
           "category": "unrelated_tech",
           "requires": "lexical",
-          "status": "failed",
-          "passed": false,
-          "gotUids": [
-            "reporting:RPT-03"
-          ],
-          "emittedUids": [
-            "reporting:RPT-03"
-          ],
-          "deliveredFullUids": [
-            "reporting:RPT-03"
-          ],
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
           "deliveredReferenceUids": [],
-          "noiseUids": [
-            "reporting:RPT-03"
-          ],
+          "noiseUids": [],
           "unjudgedUids": [],
           "nicheLeakUids": [],
           "missingDependencies": [],
-          "estimatedTokens": 76,
+          "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": [
-            "expected_dormant:true",
-            "must_abstain_breach:reporting:RPT-03",
-            "max_noise_exceeded:1>0"
+          "failures": [],
+          "candidateUids": [
+            "frontend:FE-01",
+            "api:API-04",
+            "security:SEC-04",
+            "reporting:RPT-03",
+            "database:DB-02"
           ]
         },
         {
@@ -2630,7 +2492,8 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": []
         },
         {
           "id": "canary-prototype-pollution-tokens",
@@ -2649,7 +2512,8 @@
           "estimatedTokens": 0,
           "reciprocalRank": null,
           "ndcg": null,
-          "failures": []
+          "failures": [],
+          "candidateUids": []
         }
       ]
     }

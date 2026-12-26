@@ -33,7 +33,7 @@ export async function runPackCliCommand(
 
   switch (sub) {
     case "list": {
-      if (offline || (!fromLocalDir && !commitSha)) {
+      if ((offline && !fromLocalDir) || (!fromLocalDir && !commitSha)) {
         const active = readActivePacks(packsRootDir);
         const lock = readPacksLock(packsRootDir);
         console.log(JSON.stringify({ scope: useGlobal ? "global" : config.projectScope?.mode ?? "global", packsRootDir, active, lock }, null, 2));
@@ -53,7 +53,11 @@ export async function runPackCliCommand(
       if (!fromLocalDir && config.packs?.allowRemoteInstall === false) {
         throw new Error("Remote pack installs are disabled by config (packs.allowRemoteInstall: false)");
       }
-      const [packId, version] = target.split("@");
+      const parts = target.split("@");
+      if (parts.length > 2 || !parts[0] || (parts.length === 2 && !parts[1])) {
+        throw new Error(`Invalid pack specifier "${target}" (expected <id> or <id>@<version>)`);
+      }
+      const [packId, version] = parts;
       const res = await installPack({
         packsRootDir,
         packId: packId!,
@@ -64,6 +68,7 @@ export async function runPackCliCommand(
         extraAllowedHosts,
         authToken,
         dryRun,
+        offline,
       });
       console.log(JSON.stringify(res, null, 2));
       return;

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ParserNameSchema } from "./config.js";
 
 export const GRAPH_SCHEMA_VERSION = "1.0.0";
-export const ENGINE_VERSION = "0.5.0";
+export const ENGINE_VERSION = "0.5.1";
 
 export const NodeTypeSchema = z.enum([
   "entrypoint",

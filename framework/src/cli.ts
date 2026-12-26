@@ -14,8 +14,10 @@ import { checkGeneralizability, checkPrivacy, stageHarvestCandidate } from "./ha
 import { isHostHookInvocation, runHostHookCommand } from "./hosts/hook-command.js";
 import { formatSelection, runSelection } from "./matcher/pipeline.js";
 import { runPackCliCommand } from "./packs/cli-command.js";
+import { resolveActivePackDirs } from "./packs/manager.js";
 import { ENGINE_VERSION } from "./schemas/graph.js";
 import { HarvestCandidateSchema, ProbeSuiteSchema } from "./schemas/hooks.js";
+import { devLog, resolveDefaultDevLogFile } from "./telemetry/dev-log.js";
 import {
   findTraceById,
   readRecentTraces,
@@ -24,7 +26,7 @@ import {
   type FeedbackVerdict,
 } from "./telemetry/logger.js";
 
-const BOOLEAN_FLAGS = new Set(["json", "force", "check", "strict", "deterministic", "semantic", "help", "global", "dry-run", "offline"]);
+const BOOLEAN_FLAGS = new Set(["json", "force", "check", "strict", "deterministic", "semantic", "legacy", "help", "global", "dry-run", "offline"]);
 
 export function parseArgs(argv: string[]): {
   command: string;
@@ -79,7 +81,8 @@ async function main(): Promise<void> {
   const isBundled = path.basename(fileURLToPath(import.meta.url)) === "buzzwords.mjs";
   const projectDir = projectRootFlag ? path.resolve(projectRootFlag) : process.cwd();
   const config =
-    !configPath && (Boolean(process.env.BUZZWORDS_DATA?.trim()) || isBundled)
+    (!configPath && (Boolean(process.env.BUZZWORDS_DATA?.trim()) || isBundled)) ||
+    (Boolean(configPath) && Boolean(process.env.BUZZWORDS_DATA?.trim()))
       ? withRuntimePaths(baseConfig, {
           dataDir: resolveCliDataDir(),
           projectDir,
@@ -95,7 +98,16 @@ async function main(): Promise<void> {
   try {
     await runCommand(command, positionals, flags, asJson, config);
   } catch (err) {
-    console.error(err instanceof Error ? err.message : String(err));
+    const message = err instanceof Error ? err.message : String(err);
+    devLog(
+      "error",
+      "cli",
+      command,
+      message,
+      { code: "CLI_ERROR" },
+      { logFile: resolveDefaultDevLogFile(config.resolvedPaths.stateDir) },
+    );
+    console.error(message);
     process.exitCode = 1;
   }
 }
@@ -168,11 +180,16 @@ async function runCommand(
       addFacetFlag("intent", "intents");
       addFacetFlag("artifact", "artifacts");
       addFacetFlag("env", "environments");
+      if (flags.mode !== undefined && flags.mode !== "auto" && flags.mode !== "manual") {
+        throw new Error(`Invalid --mode "${String(flags.mode)}" (expected "auto" or "manual")`);
+      }
+      const mode = flags.mode === "manual" ? "manual" : "auto";
       const match = await runSelection(
         graph,
         query,
         config,
         Object.keys(facetFilters).length > 0 ? facetFilters : undefined,
+        { mode },
       );
       if (asJson) {
         console.log(JSON.stringify(match, null, 2));
@@ -209,17 +226,31 @@ async function runCommand(
         return;
       }
       const readNodeBody = (relPath: string, layer?: "plugin" | "project"): string | undefined => {
+        const packDirs = resolveActivePackDirs(
+          config.resolvedPaths.packsRootDir,
+          config.resolvedPaths.projectPacksRootDir,
+        );
+        // Mirror compiler layering precedence: project > last pack > ... > first pack > plugin base
+        const revPacks = [...packDirs].reverse();
         const roots =
           layer === "project"
-            ? [config.resolvedPaths.projectSourcesDir, config.resolvedPaths.sourcesDir]
-            : [config.resolvedPaths.sourcesDir, config.resolvedPaths.projectSourcesDir];
+            ? [config.resolvedPaths.projectSourcesDir, ...revPacks, config.resolvedPaths.sourcesDir]
+            : [...revPacks, config.resolvedPaths.sourcesDir, config.resolvedPaths.projectSourcesDir];
         for (const root of roots) {
           if (!root) continue;
-          const resolvedRoot = path.resolve(root);
+          const resolvedRoot = fs.existsSync(root) ? fs.realpathSync(root) : path.resolve(root);
           const candidate = path.resolve(resolvedRoot, relPath);
           if (!candidate.startsWith(resolvedRoot + path.sep) && candidate !== resolvedRoot) continue;
-          if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) continue;
-          const raw = fs.readFileSync(candidate, "utf8");
+          let st: fs.Stats;
+          try {
+            st = fs.lstatSync(candidate);
+          } catch {
+            continue;
+          }
+          if (st.isSymbolicLink() || !st.isFile()) continue;
+          const realCandidate = fs.realpathSync(candidate);
+          if (!realCandidate.startsWith(resolvedRoot + path.sep) && realCandidate !== resolvedRoot) continue;
+          const raw = fs.readFileSync(realCandidate, "utf8");
           if (candidate.toLowerCase().endsWith(".md") || candidate.toLowerCase().endsWith(".markdown")) {
             return extractFrontmatter(raw).body.trim() || undefined;
           }
@@ -396,10 +427,13 @@ async function runCommand(
         abs.toLowerCase().endsWith(".json") ? JSON.parse(rawText) : parseYaml(rawText),
       );
       const graph = compileWithConfig(config).graph;
-      const runSemantic = command === "eval" && Boolean(flags.semantic);
-      const report = runSemantic
-        ? await evaluateSuiteSemantic(graph, suite, config)
-        : evaluateSuite(graph, suite, {
+      const runLegacy = Boolean(flags.legacy);
+      if (command === "probe" && flags.semantic) {
+        throw new Error(`--semantic is only supported on "buzzwords eval", not "buzzwords probe"`);
+      }
+      const runSemantic = command === "eval" && Boolean(flags.semantic) && !runLegacy;
+      const report = runLegacy
+        ? evaluateSuite(graph, suite, {
             maxItems: config.selection.maxChecklistItems,
             minScore: config.selection.minScore,
             includeDomains: config.selection.includeDomains,
@@ -412,7 +446,18 @@ async function runCommand(
               hardMaxTokens: config.selection.hardMaxTokens,
               detailLevel: config.selection.detailLevel,
             },
-          });
+          })
+        : await evaluateSuiteSemantic(
+            graph,
+            suite,
+            runSemantic
+              ? config
+              : {
+                  ...config,
+                  selection: { ...config.selection, strategy: "bm25f" },
+                  decision: { ...config.decision, enabled: false },
+                },
+          );
       console.log(JSON.stringify(report, null, 2));
       if (command === "probe" && report.all.passed < report.all.total - report.all.notRun) {
         process.exitCode = 1;

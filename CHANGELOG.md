@@ -2,6 +2,15 @@
 
 All notable changes to Buzzwords are documented in this file.
 
+## [0.5.1] - 2026-12-26
+
+### Eval, Security, Pack Integrity & Dev Diagnostics
+- **M0 Eval & CI:** Made production `bm25f` lexical mode the default for `buzzwords eval`/`probe` (explicit `--legacy` opt-in); separated `candidateRecallAtK` from `selectedRecall`; blocked `requires: "semantic"` cases from passing on lexical hits when semantic evaluation is skipped/disabled; locked `v5-seed-tuning.yaml`, corpus dirs, and effective config hashes in `check-eval-drift.mjs`; wired `check:drift`, `typecheck:tests`, and `lint` into CI.
+- **M1 Pack Safety & Layout:** Separated installed packs into sibling `content/` and `meta/` directories and ignored `pack.manifest.json`/`version.lock.json` in `compiler.ts` (eliminates leaked `general:security` node); validated pack IDs, versions, containment, and symlink safety in `removePack`/`rollbackPack`/`verifyInstalledPacks`; added per-version `meta/version.lock.json` snapshots for exact rollback hash restoration and ordered lock-first atomic registry updates; enforced strict content-file hashing, extra-file detection, and missing-lock rejection in `verifyInstalledPacks`; rejected trailing-dot segments and duplicate/case-colliding paths in `schemas/pack.ts`; enforced `--offline`, local `maxBytes`, and `minEngineVersion`; fixed `export-hf-pack.mjs` license handling (`UNSPECIFIED` instead of `MIT`, no silent 110-char truncation) and `outRoot` deletion guards.
+- **M1 Hardening & CLI Parity:** Expanded `checkPrivacy` (bearer tokens, PEM headers, credential DB URIs, URL userinfo, Google API keys, private POSIX paths); set `redirect: "error"` on Gemini decision fetch calls; wired `--mode`, `--legacy`, and active pack dir lookup in `expand`; added minimal secret-safe JSONL dev logger (`src/telemetry/dev-log.ts`).
+- **M2 Retrieval, Delivery & Compiler:** Indexed short tech tokens (`C#`, `C++`) in `rankers.ts` postings (fixed 1 vs 65+ node cliff); applied shared eligibility to graph promotion and excluded `quoted_meta_ref` from semantic routing; enforced `selection.minScore` in BM25F activation; added `remove`/`delete`/`drop` to meta-reference detection, tightest-window proximity scoring, and consumed-term negation checks; emitted `when`/`then` in `rich` format and filtered `deliveredMinimums` strictly to delivered entries; preserved declaration order for parser overrides and refreshed `cheapFingerprint` on `sourceHash` hits.
+- **M3 Bench & Lint:** Repaired `bench-latency.mjs` (isolated tmp config, exit-code check, real 4-process concurrency, true peak RSS, configurable sample count); added `tsconfig.tests.json` (fixed 5 stale test types) and zero-dependency `scripts/checks/lint-source.mjs`.
+
 ## [0.5.0] - 2026-12-25
 
 ### Precision-First Retrieval (BM25F + Activation Policy)

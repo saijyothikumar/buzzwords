@@ -7,6 +7,7 @@ import { compileGraph } from "../../src/graph/compiler.js";
 import { handleHookEvent } from "../../src/hooks/handlers.js";
 import { matchQuery } from "../../src/matcher/matcher.js";
 import { BuzzwordsConfigSchema } from "../../src/schemas/config.js";
+import { ENGINE_VERSION } from "../../src/schemas/graph.js";
 import { ProbeSuiteSchema } from "../../src/schemas/hooks.js";
 
 const FIXTURE_SOURCES = path.resolve("tests/fixtures/sources");
@@ -103,7 +104,7 @@ describe("compiled graph index & matcher integration", () => {
       };
 
       const startOut = await handleHookEvent({ event: "SessionStart", sessionId: "s1", cwd: tmp, raw: {} }, cfg);
-      expect(startOut.additionalContext).toContain("Buzzwords engine v0.5.0 ready");
+      expect(startOut.additionalContext).toContain(`Buzzwords engine v${ENGINE_VERSION} ready`);
 
       const promptOut = await handleHookEvent(
         { event: "UserPromptSubmit", sessionId: "s1", cwd: tmp, prompt: "Add button press animation", raw: {} },

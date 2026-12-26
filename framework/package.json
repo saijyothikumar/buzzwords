@@ -1,6 +1,6 @@
 {
   "name": "buzzwords-engine",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Portable Agent Plugins 1.1, Claude Code, and Antigravity IDE hook engine, heterogeneous parser pipeline, compiled graph index, and budgeted micro-checklist selector.",
   "type": "module",
   "private": true,
@@ -13,6 +13,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:tests": "tsc -p tsconfig.tests.json --noEmit",
+    "lint": "node scripts/checks/lint-source.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "bundle": "node scripts/bundle.mjs",
@@ -21,6 +23,7 @@
     "release:check": "node scripts/bundle.mjs --check && node scripts/generate-manifests.mjs --plugin ../plugin --repo-root .. --check",
     "check:hosts": "node scripts/checks/validate-hosts.mjs",
     "check:install": "node scripts/checks/validate-install.mjs",
+    "check:drift": "node scripts/checks/check-eval-drift.mjs",
     "eval:fixtures": "node scripts/eval-fixtures.mjs",
     "bench:latency": "node scripts/bench-latency.mjs",
     "buzzwords": "node ../plugin/bin/buzzwords.mjs",

@@ -1,9 +1,10 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
+import { stringify as stringifyYaml } from "yaml";
 import { compileGraph } from "../dist/graph/compiler.js";
 import { handleHookEvent } from "../dist/hooks/handlers.js";
 import { BuzzwordsConfigSchema } from "../dist/schemas/config.js";
@@ -12,8 +13,13 @@ const frameworkDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const binPath = path.resolve(frameworkDir, "../plugin/bin/buzzwords.mjs");
 
 const DOMAINS = ["backend", "frontend", "security", "data", "reporting"];
-const WARM_ITERS = 20;
-const WARMUP_ITERS = 3;
+const rawIters = parseArg("--iters=");
+const WARM_ITERS = rawIters === null ? 100 : Number(rawIters);
+if (!Number.isInteger(WARM_ITERS) || WARM_ITERS <= 0) {
+  console.error(`[-] Invalid --iters value: "${rawIters}" (must be a positive integer)`);
+  process.exit(1);
+}
+const WARMUP_ITERS = 5;
 
 function parseArg(prefix) {
   const hit = process.argv.find((a) => a.startsWith(prefix));
@@ -100,6 +106,17 @@ async function benchSize(size) {
     const indexBytes = dirSizeBytes(indexDir);
 
     const cfg = makeCfg(tmp, sourcesDir, indexDir, stateDir);
+    const tmpCfgPath = path.join(tmp, "buzzwords.config.yaml");
+    fs.writeFileSync(
+      tmpCfgPath,
+      stringifyYaml({
+        configVersion: 1,
+        paths: { sourcesDir, projectSourcesDir: "", indexDir, stateDir },
+        telemetry: { enabled: false },
+        decision: { enabled: false },
+      }),
+      "utf8",
+    );
 
     const activePrompt =
       size === 24
@@ -116,6 +133,13 @@ async function benchSize(size) {
       await handleHookEvent({ event: "UserPromptSubmit", sessionId: "warmup", cwd: tmp, prompt: activePrompt, raw: {} }, cfg);
     }
 
+    // Track true peak RSS across the run
+    let peakRssBytes = process.memoryUsage().rss;
+    const sampleRss = () => {
+      const r = process.memoryUsage().rss;
+      if (r > peakRssBytes) peakRssBytes = r;
+    };
+
     const measure = async (prompt) => {
       const samples = [];
       let deadlineFailures = 0;
@@ -125,7 +149,9 @@ async function benchSize(size) {
         const dt = performance.now() - t0;
         if (dt > cfg.hooks.timeoutMs) deadlineFailures++;
         samples.push(dt);
+        if (i % 10 === 0) sampleRss();
       }
+      sampleRss();
       samples.sort((a, b) => a - b);
       return {
         p50Ms: percentile(samples, 50),
@@ -140,25 +166,66 @@ async function benchSize(size) {
     const warmNoMatch = await measure(noMatchPrompt);
     const warmLongMixed = await measure(longMixedPrompt);
 
-    // Concurrent burst (4 simultaneous hook calls)
+    // Real multi-process concurrent burst (4 simultaneous child processes with clean teardown on error)
+    const activeChildren = [];
+    const runChild = (prompt) =>
+      new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, [binPath, "match", "--config", tmpCfgPath, prompt], {
+          cwd: frameworkDir,
+          stdio: "ignore",
+          env: { ...process.env, BUZZWORDS_DATA: "" },
+        });
+        activeChildren.push(child);
+        const timer = setTimeout(() => {
+          child.kill();
+          reject(new Error("concurrent child timed out"));
+        }, 15000);
+        child.on("exit", (code) => {
+          clearTimeout(timer);
+          if (code === 0) resolve();
+          else reject(new Error(`concurrent child exited with code ${code}`));
+        });
+        child.on("error", (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+      });
+
     const tConc = performance.now();
-    await Promise.all(
-      [activePrompt, noMatchPrompt, longMixedPrompt, activePrompt].map((p, idx) =>
-        handleHookEvent({ event: "UserPromptSubmit", sessionId: `conc-${idx}`, cwd: tmp, prompt: p, raw: {} }, cfg),
-      ),
-    );
+    try {
+      await Promise.all([activePrompt, noMatchPrompt, longMixedPrompt, activePrompt].map(runChild));
+    } catch (err) {
+      await Promise.allSettled(
+        activeChildren
+          .filter((c) => c.exitCode === null && c.signalCode === null)
+          .map(
+            (c) =>
+              new Promise((done) => {
+                c.once("exit", done);
+                c.kill();
+                setTimeout(done, 2000);
+              }),
+          ),
+      );
+      throw err;
+    }
     const concurrent4Ms = Number((performance.now() - tConc).toFixed(2));
 
-    // Cold subprocess startup (1 sample per size for speed)
+    // Cold subprocess startup against the benchmark's isolated tmp config (verify exit code 0)
     const tSub = performance.now();
-    spawnSync(process.execPath, [binPath, "match", "--project-root", tmp, activePrompt], {
+    const subRes = spawnSync(process.execPath, [binPath, "match", "--config", tmpCfgPath, activePrompt], {
       cwd: frameworkDir,
       timeout: 15000,
-      stdio: "ignore",
+      stdio: "pipe",
+      env: { ...process.env, BUZZWORDS_DATA: "" },
     });
     const coldSubprocessMs = Number((performance.now() - tSub).toFixed(2));
+    if (subRes.error || subRes.status !== 0) {
+      throw new Error(`cold subprocess failed (status=${subRes.status}): ${subRes.error?.message ?? subRes.stderr?.toString("utf8")}`);
+    }
 
-    const rssMb = Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(2));
+    sampleRss();
+    const peakRssMb = Number((peakRssBytes / (1024 * 1024)).toFixed(2));
 
     return {
       size,
@@ -167,7 +234,7 @@ async function benchSize(size) {
       indexBytes,
       coldSubprocessMs,
       concurrent4Ms,
-      peakRssMb: rssMb,
+      peakRssMb,
       warmActive,
       warmNoMatch,
       warmLongMixed,
@@ -178,7 +245,13 @@ async function benchSize(size) {
 }
 
 const sizesArg = parseArg("--sizes=");
-const sizes = sizesArg ? sizesArg.split(",").map((s) => Number(s.trim())).filter((n) => n > 0) : [24, 100, 500, 2000];
+const sizes = sizesArg
+  ? sizesArg.split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0)
+  : [24, 100, 500, 2000];
+if (sizes.length === 0) {
+  console.error(`[-] Invalid --sizes value: "${sizesArg}" (must contain positive integers)`);
+  process.exit(1);
+}
 const outArg = parseArg("--out=");
 const compareArg = parseArg("--compare=");
 

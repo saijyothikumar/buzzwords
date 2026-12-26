@@ -125,7 +125,20 @@ export function extractQuotedIdentifiers(text: string): Set<string> {
 export function isMetaReferenceQuery(text: string, idLower: string): boolean {
   const quoted = extractQuotedIdentifiers(text);
   if (!quoted.has(idLower)) return false;
-  return /\b(?:what does|what is|mean|meaning|explain|docs index|phrase|rename|mention|reference|quote|wording)\b/i.test(text);
+  const escapedId = idLower.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const quotedIdRe = new RegExp(`['"\`]${escapedId}['"\`]`, "i");
+  const clauses = extractClauses(text);
+  const relevantClauses = clauses.filter((c) => quotedIdRe.test(c));
+  const scopes = relevantClauses.length > 0 ? relevantClauses : [text];
+  const metaVerbRe = /\b(?:what does|what is|mean|meaning|explain|docs index|glossary|phrase|wording|mention|reference|quote)\b/i;
+  const directMutateIdRe = new RegExp(`\\b(?:remove|delete|drop|rename)\\s+(?:entry\\s+|rule\\s+|id\\s+)?['"\`]${escapedId}['"\`]`, "i");
+  const metaDocContextRe = /\b(?:docs?|index|glossary|list|catalog|pack|registry)\b/i;
+  return scopes.some(
+    (c) =>
+      metaVerbRe.test(c) ||
+      directMutateIdRe.test(c) ||
+      (/\b(?:remove|delete|drop|rename)\b/i.test(c) && metaDocContextRe.test(c)),
+  );
 }
 
 /** Detect whether a clause containing matching terms is explicitly negated (e.g., "not modifying any SQL queries"). */
@@ -140,7 +153,8 @@ export function isClauseNegatedForTerms(clauses: string[], matchTerms: string[])
     if (hitPositions.length === 0) continue;
     sawMatch = true;
     const negPositions = ordered.filter((t) => t.isNegation).map((t) => t.pos);
-    const clauseNeg = negPositions.some((np) => hitPositions.some((hp) => hp >= np && hp - np <= 6));
+    // Require hp > np (strictly after negation) so hyphenated sub-tokens at the same pos (e.g. "skip-link") never self-negate
+    const clauseNeg = negPositions.some((np) => hitPositions.some((hp) => hp > np && hp - np <= 6));
     if (!clauseNeg) allNegated = false;
   }
   return sawMatch && allNegated;
@@ -167,24 +181,61 @@ export function phraseProximityScore(queryTokens: OrderedToken[], phraseText: st
     }
   }
 
-  let matchedCount = 0;
-  const matchedPos: number[] = [];
+  const matchedLists: number[][] = [];
   for (const pt of pTokens) {
-    const positions = qMap.get(pt.term) ?? qMap.get(lightSingular(pt.term));
-    if (positions && positions.length > 0) {
-      matchedCount++;
-      matchedPos.push(positions[0]!);
+    const exact = qMap.get(pt.term) ?? [];
+    const sing = pt.term !== lightSingular(pt.term) ? (qMap.get(lightSingular(pt.term)) ?? []) : [];
+    const merged = [...new Set([...exact, ...sing])].sort((a, b) => a - b);
+    if (merged.length > 0) {
+      matchedLists.push(merged);
     }
   }
+  const matchedCount = matchedLists.length;
   if (matchedCount < 2) return 0;
   const coverage = matchedCount / pTokens.length;
   if (coverage < 0.5) return 0;
-  const span = Math.max(...matchedPos) - Math.min(...matchedPos);
+
+  // Sweep sorted (pos, listIdx) events with a sliding window requiring distinct query positions (O(M log M), exact minimal window)
+  const events: Array<{ pos: number; listIdx: number }> = [];
+  for (let i = 0; i < matchedLists.length; i++) {
+    for (const pos of matchedLists[i]!) {
+      events.push({ pos, listIdx: i });
+    }
+  }
+  events.sort((a, b) => a.pos - b.pos || a.listIdx - b.listIdx);
+
+  const counts = new Array<number>(matchedLists.length).fill(0);
+  const pickedPos = new Array<number>(matchedLists.length).fill(-1);
+  let covered = 0;
+  let left = 0;
+  let bestSpan = Number.POSITIVE_INFINITY;
+  let bestPos: number[] = [];
+  for (let right = 0; right < events.length; right++) {
+    const ev = events[right]!;
+    if (counts[ev.listIdx] === 0) covered++;
+    counts[ev.listIdx]!++;
+    pickedPos[ev.listIdx] = ev.pos;
+    while (covered === matchedLists.length && left <= right) {
+      const span = events[right]!.pos - events[left]!.pos;
+      const distinctCount = new Set(pickedPos).size;
+      if (distinctCount === matchedLists.length && span < bestSpan) {
+        bestSpan = span;
+        bestPos = [...pickedPos];
+      }
+      const lEv = events[left]!;
+      counts[lEv.listIdx]!--;
+      if (counts[lEv.listIdx] === 0) covered--;
+      left++;
+    }
+  }
+  if (bestPos.length === 0) return 0;
+  const matchedPos = bestPos;
+  const span = bestSpan;
   if (span > Math.max(maxWindow, pTokens.length + 2)) return 0;
 
   let orderedPairs = 0;
   for (let i = 1; i < matchedPos.length; i++) {
-    if (matchedPos[i]! >= matchedPos[i - 1]!) orderedPairs++;
+    if (matchedPos[i]! > matchedPos[i - 1]!) orderedPairs++;
   }
   const orderBonus = orderedPairs === matchedPos.length - 1 ? 1.25 : 1.0;
   return Number((coverage * orderBonus).toFixed(3));

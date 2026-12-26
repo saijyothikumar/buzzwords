@@ -2,3 +2,4 @@
 plugin/** text eol=lf
 plugin-antigravity/** text eol=lf
 .claude-plugin/** text eol=lf
+framework/tests/fixtures/** text eol=lf

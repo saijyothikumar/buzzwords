@@ -29,9 +29,13 @@ describe("v0.5 HF packs schemas & security controls", () => {
       "tool.ps1",
       "CON.md",
       "nul.yaml",
+      "dir./rule.md",
+      "dir /rule.md",
+      "api/rule..md",
     ]) {
       expect(isSafePackRelPath(bad), `expected reject for ${bad}`).toBe(false);
     }
+    expect(isSafePackRelPath("dir./a.md")).toBe(false);
 
     const tmp = path.join(os.tmpdir(), "bw-pack-root");
     expect(() => resolveSafePackPath(tmp, "../escape.md")).toThrow();
@@ -45,6 +49,8 @@ describe("v0.5 HF packs schemas & security controls", () => {
     expect(() => validatePackUrl("http://huggingface.co/datasets/a/b")).toThrow();
     expect(() => validatePackUrl("https://127.0.0.1/secret")).toThrow();
     expect(() => validatePackUrl("https://169.254.169.254/latest/meta-data")).toThrow();
+    expect(() => validatePackUrl("https://[::ffff:127.0.0.1]/secret")).toThrow();
+    expect(() => validatePackUrl("https://[::]/secret")).toThrow();
     expect(() => validatePackUrl("https://evil.example.com/pack.json")).toThrow();
     expect(() => validatePackUrl("https://user:pass@huggingface.co/datasets/a/b")).toThrow();
   });
@@ -108,5 +114,17 @@ describe("v0.5 HF packs schemas & security controls", () => {
       publishedAt: "2026-12-25T00:00:00Z",
     });
     expect(manifest.id).toBe("api");
+
+    expect(() =>
+      PackBundleSchema.parse({
+        schemaVersion: "1.0.0",
+        packId: "api",
+        version: "0.1.0",
+        files: [
+          { relPath: "api/rule.md", content, sha256: hash },
+          { relPath: "api/Rule.md", content, sha256: hash },
+        ],
+      }),
+    ).toThrow(/duplicate|collision/i);
   });
 });
