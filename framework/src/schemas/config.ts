@@ -56,6 +56,8 @@ export const BuzzwordsConfigSchema = z.object({
       softOverflowPct: z.number().min(0).max(50).default(15),
       hardMaxTokens: z.number().int().min(50).max(60000).optional(),
       detailLevel: z.enum(["compact", "standard", "rich"]).default("standard"),
+      strategy: z.enum(["legacy", "bm25f"]).default("bm25f"),
+      freshnessTtlMs: z.number().int().min(0).max(3_600_000).default(0),
       minScore: z.number().min(0).default(1),
       includeDomains: z.array(z.string().min(1)).default([]),
       excludeDomains: z.array(z.string().min(1)).default([]),
@@ -86,6 +88,13 @@ export const BuzzwordsConfigSchema = z.object({
       logMisses: z.boolean().default(true),
     })
     .prefault({}),
+  packs: z
+    .object({
+      registryRepo: z.string().min(1).default("SaiSurla/buzzwords-packs"),
+      allowRemoteInstall: z.boolean().default(true),
+      extraAllowedHosts: z.array(z.string().min(1)).default([]),
+    })
+    .prefault({}),
   decision: z
     .object({
       enabled: z.boolean().default(false),
@@ -96,6 +105,7 @@ export const BuzzwordsConfigSchema = z.object({
         .default("https://generativelanguage.googleapis.com/v1beta"),
       apiKeyEnvVar: z.string().min(1).default("GEMINI_API_KEY"),
       confidenceThreshold: z.number().min(0).max(1).default(0.7),
+      rejectThreshold: z.number().min(0).max(1).default(0.35),
       timeoutMs: z.number().int().min(100).max(10000).default(800),
       maxRouteCandidates: z.number().int().min(1).max(500).default(60),
       rerankPoolSize: z.number().int().min(1).max(500).default(50),
@@ -125,6 +135,9 @@ export interface ResolvedBuzzwordsConfig extends BuzzwordsConfig {
   projectScope?: ProjectScope;
   resolvedPaths: {
     sourcesDir: string;
+    packSourcesDirs?: string[];
+    packsRootDir?: string;
+    projectPacksRootDir?: string;
     projectSourcesDir?: string;
     indexDir: string;
     stateDir: string;

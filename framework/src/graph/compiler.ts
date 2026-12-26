@@ -103,7 +103,7 @@ export function computeCheapFingerprint(
     const rel = path.relative(sourcesDir, abs).replace(/\\/g, "/");
     try {
       const st = fs.statSync(abs);
-      hash.update(`${rel}|${st.size}|${Math.trunc(st.mtimeMs)}\n`);
+      hash.update(`${rel}|${st.size}|${st.mtimeMs}|${st.ctimeMs}|${st.ino}\n`);
     } catch {
       hash.update(`${rel}|missing\n`);
     }
@@ -226,6 +226,7 @@ function buildInvertedIndex(nodes: GraphNode[]): Record<string, string[]> {
 
 export interface CompileOptions {
   sourcesDir: string;
+  packSourcesDirs?: string[];
   projectSourcesDir?: string;
   indexDir: string;
   overrides?: ParserOverride[];
@@ -240,14 +241,31 @@ export interface CompileResult {
   writtenFiles: string[];
 }
 
+const loadedGraphCache = new Map<string, { mtimeMs: number; ctimeMs: number; size: number; graph: CompiledGraph }>();
+
 export function loadCompiledGraph(indexDir: string): CompiledGraph | null {
   const graphPath = path.join(indexDir, "graph.json");
   if (!fs.existsSync(graphPath)) return null;
   try {
+    const st = fs.statSync(graphPath);
+    const cached = loadedGraphCache.get(graphPath);
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.ctimeMs === st.ctimeMs && cached.size === st.size) {
+      return cached.graph;
+    }
     const raw = JSON.parse(fs.readFileSync(graphPath, "utf8"));
     const parsed = CompiledGraphSchema.safeParse(raw);
-    return parsed.success ? parsed.data : null;
+    if (!parsed.success) {
+      loadedGraphCache.delete(graphPath);
+      return null;
+    }
+    if (loadedGraphCache.size >= 4) {
+      const oldest = loadedGraphCache.keys().next().value;
+      if (oldest !== undefined) loadedGraphCache.delete(oldest);
+    }
+    loadedGraphCache.set(graphPath, { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, graph: parsed.data });
+    return parsed.data;
   } catch {
+    loadedGraphCache.delete(graphPath);
     return null;
   }
 }
@@ -255,6 +273,7 @@ export function loadCompiledGraph(indexDir: string): CompiledGraph | null {
 export function compileGraph(options: CompileOptions): CompileResult {
   const {
     sourcesDir,
+    packSourcesDirs = [],
     projectSourcesDir,
     indexDir,
     overrides = [],
@@ -264,10 +283,14 @@ export function compileGraph(options: CompileOptions): CompileResult {
   } = options;
   const diagnostics: GraphDiagnostic[] = [];
   const pluginFiles = walkFiles(sourcesDir, sourcesDir);
+  const packLayers = packSourcesDirs.map((dir) => ({
+    dir,
+    files: walkFiles(dir, dir),
+  }));
   const projectFiles = projectSourcesDir ? walkFiles(projectSourcesDir, projectSourcesDir) : [];
   const sourceExists = fs.existsSync(sourcesDir);
 
-  if (!sourceExists) {
+  if (!sourceExists && packLayers.every((l) => l.files.length === 0)) {
     diagnostics.push({
       code: "NO_SOURCES_DIR",
       severity: "info",
@@ -278,13 +301,19 @@ export function compileGraph(options: CompileOptions): CompileResult {
   const pluginEntries = pluginFiles
     .map((abs) => ({ abs, relPath: path.relative(sourcesDir, abs).replace(/\\/g, "/"), layer: "plugin" as const }))
     .sort((a, b) => a.relPath.localeCompare(b.relPath));
+  const packEntries = packLayers.flatMap((l) =>
+    l.files
+      .map((abs) => ({ abs, relPath: path.relative(l.dir, abs).replace(/\\/g, "/"), layer: "plugin" as const }))
+      .sort((a, b) => a.relPath.localeCompare(b.relPath)),
+  );
   const projectEntries = projectFiles
     .map((abs) => ({ abs, relPath: path.relative(projectSourcesDir!, abs).replace(/\\/g, "/"), layer: "project" as const }))
     .sort((a, b) => a.relPath.localeCompare(b.relPath));
 
   const projectRelPaths = new Set(projectEntries.map((e) => e.relPath));
+  const seenBasePaths = new Set<string>();
   const orderedEntries: Array<{ abs: string; relPath: string; layer: "plugin" | "project" }> = [];
-  for (const entry of pluginEntries) {
+  for (const entry of [...pluginEntries, ...packEntries]) {
     if (projectRelPaths.has(entry.relPath)) {
       diagnostics.push({
         code: "SHADOWED_BY_PROJECT",
@@ -294,17 +323,29 @@ export function compileGraph(options: CompileOptions): CompileResult {
       });
       continue;
     }
+    // Keep unique relPaths cleanly (later layer wins on collision)
+    if (seenBasePaths.has(entry.relPath)) {
+      const idx = orderedEntries.findIndex((e) => e.relPath === entry.relPath);
+      if (idx !== -1) orderedEntries.splice(idx, 1);
+    }
+    seenBasePaths.add(entry.relPath);
     orderedEntries.push(entry);
   }
   orderedEntries.push(...projectEntries);
 
   const baseCheap = computeCheapFingerprint(sourcesDir, pluginFiles, overrides);
-  const cheapFingerprint = projectSourcesDir
-    ? crypto
-        .createHash("sha256")
-        .update(`${baseCheap}\nproject:${computeCheapFingerprint(projectSourcesDir, projectFiles, [])}`)
-        .digest("hex")
-    : baseCheap;
+  const packsCheap = packLayers
+    .map((l) => `pack:${l.dir}:${computeCheapFingerprint(l.dir, l.files, [])}`)
+    .join("\n");
+  const combinedCheapParts = [baseCheap];
+  if (packsCheap) combinedCheapParts.push(packsCheap);
+  if (projectSourcesDir) {
+    combinedCheapParts.push(`project:${computeCheapFingerprint(projectSourcesDir, projectFiles, [])}`);
+  }
+  const cheapFingerprint =
+    combinedCheapParts.length === 1
+      ? baseCheap
+      : crypto.createHash("sha256").update(combinedCheapParts.join("\n")).digest("hex");
   const graphPath = path.join(indexDir, "graph.json");
 
   if (!force && fastCheck && fs.existsSync(graphPath)) {
@@ -320,12 +361,18 @@ export function compileGraph(options: CompileOptions): CompileResult {
   }
 
   const baseHash = computeSourceHash(sourcesDir, pluginFiles, overrides);
-  const sourceHash = projectSourcesDir
-    ? crypto
-        .createHash("sha256")
-        .update(`${baseHash}\nproject:${computeSourceHash(projectSourcesDir, projectFiles, [])}`)
-        .digest("hex")
-    : baseHash;
+  const packsHash = packLayers
+    .map((l) => `pack:${l.dir}:${computeSourceHash(l.dir, l.files, [])}`)
+    .join("\n");
+  const combinedHashParts = [baseHash];
+  if (packsHash) combinedHashParts.push(packsHash);
+  if (projectSourcesDir) {
+    combinedHashParts.push(`project:${computeSourceHash(projectSourcesDir, projectFiles, [])}`);
+  }
+  const sourceHash =
+    combinedHashParts.length === 1
+      ? baseHash
+      : crypto.createHash("sha256").update(combinedHashParts.join("\n")).digest("hex");
 
   if (!force && fs.existsSync(graphPath)) {
     const cached = loadCompiledGraph(indexDir);
@@ -684,6 +731,7 @@ export function compileWithConfig(
 ): CompileResult {
   return compileGraph({
     sourcesDir: config.resolvedPaths.sourcesDir,
+    packSourcesDirs: config.resolvedPaths.packSourcesDirs,
     projectSourcesDir: config.resolvedPaths.projectSourcesDir,
     indexDir: config.resolvedPaths.indexDir,
     overrides: config.parsers.overrides,

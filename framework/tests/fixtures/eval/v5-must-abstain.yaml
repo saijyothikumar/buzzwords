@@ -1,0 +1,84 @@
+name: buzzwords-v5-must-abstain
+description: >
+  Hard must-abstain regression canary suite. EVERY case MUST emit zero entries.
+  Includes real captured Antigravity false-positive prompts from prior sessions.
+cases:
+  - id: canary-antigravity-419-meta-release
+    category: meta_release_note
+    provenance: captured
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "remove what shipped, Date, version, test host, I said to keep it minimal. Instead of MD file, change it to txt file."
+
+  - id: canary-antigravity-399-git-release
+    category: meta_release_note
+    provenance: reconstructed
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Keep the finished changes ready for a git commit and push with README updates and secret scanning."
+
+  - id: canary-chat-000-audit-organize
+    category: meta_planning
+    provenance: captured
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "I updated the review txt file with research from another agent and some links got garbled. Come up with a deterministic script to organize and verify them."
+
+  - id: canary-chat-002-plan-feedback-loop
+    category: meta_planning
+    provenance: captured
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "part 1, L5, report is correct. Proceed with the planning phase and create a feedback loop so you know when you drifted."
+
+  - id: canary-seed-css-shade
+    category: unrelated_ui_copy
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Change the footer background shade to a darker grey"
+
+  - id: canary-seed-copy-typo
+    category: unrelated_ui_copy
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Fix spelling typo in the welcome banner subtitle"
+
+  - id: canary-unrelated-recipe
+    category: unrelated_nontech
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Suggest a vegetarian pasta recipe with garlic and spinach"
+
+  - id: canary-unrelated-tech-rust-cli
+    category: unrelated_tech
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Write a Rust clap subcommand that converts WAV audio sample rates using FFmpeg"
+
+  - id: canary-unrelated-tech-docker-readme
+    category: unrelated_tech
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Summarize the changelog entries for version 0.4.0 and tag the release notes"
+
+  - id: canary-prototype-pollution-tokens
+    category: safety_noise
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "constructor toString valueOf hasOwnProperty __proto__"

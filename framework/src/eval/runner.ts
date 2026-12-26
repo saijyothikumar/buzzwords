@@ -15,9 +15,15 @@ export interface EvalCaseResult {
   passed: boolean;
   gotUids: string[];
   emittedUids: string[];
+  deliveredFullUids: string[];
+  deliveredReferenceUids: string[];
   noiseUids: string[];
+  unjudgedUids: string[];
   nicheLeakUids: string[];
   missingDependencies: string[];
+  estimatedTokens: number;
+  reciprocalRank: number | null;
+  ndcg: number | null;
   failures: string[];
   semanticStatus?: string;
 }
@@ -26,7 +32,15 @@ export interface EvalBucketMetrics {
   total: number;
   passed: number;
   notRun: number;
-  passRate: number;
+  passRate: number | null;
+}
+
+export interface SemanticBreakdown {
+  invokedPositive: number;
+  invokedNegative: number;
+  skipped: number;
+  unavailable: number;
+  error: number;
 }
 
 export interface EvalReport {
@@ -35,9 +49,21 @@ export interface EvalReport {
   all: EvalBucketMetrics;
   lexical: EvalBucketMetrics;
   semantic: EvalBucketMetrics;
+  semanticBreakdown: SemanticBreakdown;
   expectedRecall: { hit: number; total: number; rate: number };
+  candidateRecallAtK: { hit: number; total: number; rate: number };
   emittedCoverage: { hit: number; total: number; rate: number };
+  deliveredCoverage: { hit: number; total: number; rate: number };
+  fullCoverage: { hit: number; total: number; rate: number };
+  referenceCoverage: { hit: number; total: number; rate: number };
+  selectedPrecision: { hit: number; total: number; rate: number | null };
+  deliveredPrecision: { hit: number; total: number; rate: number | null };
+  mrr: number | null;
+  ndcg: number | null;
+  mustAbstain: { total: number; falseActivations: number; rate: number | null };
   noise: { count: number; totalReturned: number; rate: number };
+  unjudgedCount: number;
+  tokenCost: { total: number; avgPerActive: number };
   nicheLeaks: number;
   missingDependencies: number;
   dormancyAccuracy: {
@@ -49,7 +75,25 @@ export interface EvalReport {
     expectedNonDormantCorrect: number;
     expectedNonDormantTotal: number;
   };
+  perCategory: Record<string, EvalBucketMetrics>;
   cases: EvalCaseResult[];
+}
+
+export interface EvalReportDiff {
+  suite: string;
+  candidateRecallDelta: number;
+  deliveredCoverageDelta: number;
+  noiseRateDelta: number;
+  mrrDelta: number | null;
+  ndcgDelta: number | null;
+  mustAbstainDelta: number;
+  tokenTotalDelta: number;
+  regressedCases: string[];
+  improvedCases: string[];
+}
+
+function round4(value: number): number {
+  return Number(value.toFixed(4));
 }
 
 function matchesExpectedRef(gotUids: string[], gotBareIds: string[], ref: string): boolean {
@@ -64,7 +108,54 @@ function toBucket(items: EvalCaseResult[]): EvalBucketMetrics {
     total: items.length,
     passed,
     notRun,
-    passRate: executed.length > 0 ? Number((passed / executed.length).toFixed(4)) : 1,
+    passRate: executed.length > 0 ? round4(passed / executed.length) : null,
+  };
+}
+
+function refMatchesEntry(uid: string, bare: string, refs: Set<string>): boolean {
+  return refs.has(uid) || refs.has(bare);
+}
+
+function computeCaseIr(
+  tc: ProbeCase,
+  gotUids: string[],
+  gotBareIds: string[],
+): { rr: number | null; ndcg: number | null } {
+  if (tc.expectInclude.length === 0) return { rr: null, ndcg: null };
+  const requiredSet = new Set(tc.expectInclude);
+  const acceptableSet = new Set(tc.acceptable);
+
+  let rr = 0;
+  let dcg = 0;
+  for (let idx = 0; idx < gotUids.length; idx++) {
+    const uid = gotUids[idx]!;
+    const bare = gotBareIds[idx]!;
+    const rel = refMatchesEntry(uid, bare, requiredSet)
+      ? 2
+      : refMatchesEntry(uid, bare, acceptableSet)
+        ? 1
+        : 0;
+    if (rel === 2 && rr === 0) {
+      rr = 1 / (idx + 1);
+    }
+    if (rel > 0) {
+      dcg += (Math.pow(2, rel) - 1) / Math.log2(idx + 2);
+    }
+  }
+
+  // Ideal DCG places all required entries (gain 3) ahead of acceptable entries (gain 1)
+  const idealRels: number[] = [
+    ...tc.expectInclude.map(() => 2),
+    ...tc.acceptable.map(() => 1),
+  ].slice(0, Math.max(gotUids.length, tc.expectInclude.length));
+  let idcg = 0;
+  for (let idx = 0; idx < idealRels.length; idx++) {
+    const rel = idealRels[idx]!;
+    idcg += (Math.pow(2, rel) - 1) / Math.log2(idx + 2);
+  }
+  return {
+    rr: round4(rr),
+    ndcg: idcg > 0 ? round4(dcg / idcg) : null,
   };
 }
 
@@ -80,10 +171,14 @@ function scoreCase(
   const formatted = formatMicroChecklistDetailed(res, formatOpts);
   const gotUids = res.matches.map((m) => m.node.uid);
   const gotBareIds = res.matches.map((m) => m.node.id ?? m.node.slug);
+  const emittedBareIds = formatted.emittedUids.map((u) => u.split(":").pop() ?? u);
   const failures: string[] = [];
 
   for (const inc of tc.expectInclude) {
     if (!matchesExpectedRef(gotUids, gotBareIds, inc)) failures.push(`missing:${inc}`);
+    if (tc.requireDelivered && !matchesExpectedRef(formatted.emittedUids, emittedBareIds, inc)) {
+      failures.push(`not_delivered:${inc}`);
+    }
   }
   for (const exc of tc.expectExclude) {
     if (matchesExpectedRef(gotUids, gotBareIds, exc)) failures.push(`unexpected:${exc}`);
@@ -99,14 +194,27 @@ function scoreCase(
   if (tc.expectDormant !== undefined && res.dormant !== tc.expectDormant) {
     failures.push(`expected_dormant:${tc.expectDormant}`);
   }
+  if (tc.mustAbstain && formatted.emittedUids.length > 0) {
+    failures.push(`must_abstain_breach:${formatted.emittedUids.join(",")}`);
+  }
 
   const allowed = new Set([...tc.expectInclude, ...tc.acceptable]);
-  const noiseUids = res.matches
-    .filter((m) => {
-      const bare = m.node.id ?? m.node.slug;
-      return !allowed.has(m.node.uid) && !allowed.has(bare);
-    })
-    .map((m) => m.node.uid);
+  const unjudgedSet = new Set(tc.unjudged);
+  const unjudgedUids: string[] = [];
+  const noiseUids: string[] = [];
+  for (const m of res.matches) {
+    const bare = m.node.id ?? m.node.slug;
+    if (refMatchesEntry(m.node.uid, bare, allowed)) continue;
+    if (refMatchesEntry(m.node.uid, bare, unjudgedSet)) {
+      unjudgedUids.push(m.node.uid);
+    } else {
+      noiseUids.push(m.node.uid);
+    }
+  }
+
+  if (tc.maxNoise !== undefined && noiseUids.length > tc.maxNoise) {
+    failures.push(`max_noise_exceeded:${noiseUids.length}>${tc.maxNoise}`);
+  }
 
   const nicheLeakUids = res.matches
     .filter((m) => {
@@ -123,7 +231,11 @@ function scoreCase(
       missingDependencies.push(`${edge.from}->${edge.to}`);
     }
   }
+  if (tc.requireDelivered && missingDependencies.length > 0) {
+    failures.push(`missing_delivered_deps:${missingDependencies.join(",")}`);
+  }
 
+  const { rr, ndcg } = computeCaseIr(tc, gotUids, gotBareIds);
   const passed = failures.length === 0;
   return {
     id,
@@ -133,9 +245,15 @@ function scoreCase(
     passed,
     gotUids,
     emittedUids: formatted.emittedUids,
+    deliveredFullUids: formatted.deliveredFullUids,
+    deliveredReferenceUids: formatted.deliveredReferenceUids,
     noiseUids,
+    unjudgedUids,
     nicheLeakUids,
     missingDependencies,
+    estimatedTokens: formatted.emittedUids.length > 0 ? formatted.estimatedTokens : 0,
+    reciprocalRank: rr,
+    ndcg,
     failures,
     ...(semanticStatus ? { semanticStatus } : {}),
   };
@@ -145,35 +263,86 @@ function finalizeReport(
   suite: ProbeSuite,
   mode: "lexical" | "semantic",
   caseResults: EvalCaseResult[],
+  semanticBreakdown: SemanticBreakdown,
 ): EvalReport {
   let expectedHit = 0;
   let expectedTotal = 0;
   let emittedHit = 0;
+  let fullHit = 0;
+  let refHit = 0;
   let noiseCount = 0;
+  let unjudgedCount = 0;
   let totalReturned = 0;
+  let selectedHit = 0;
+  let selectedJudgedTotal = 0;
+  let deliveredHit = 0;
+  let deliveredJudgedTotal = 0;
+  let tokenTotal = 0;
+  let activeCount = 0;
   let nicheLeaks = 0;
   let missingDeps = 0;
   let expDormantCorrect = 0;
   let expDormantTotal = 0;
   let expNonDormantCorrect = 0;
   let expNonDormantTotal = 0;
+  let mustAbstainTotal = 0;
+  let mustAbstainFalse = 0;
+  const rrValues: number[] = [];
+  const ndcgValues: number[] = [];
+  const byCategory = new Map<string, EvalCaseResult[]>();
 
   for (let i = 0; i < suite.cases.length; i++) {
     const tc = suite.cases[i]!;
     const cr = caseResults[i]!;
+    const catList = byCategory.get(cr.category) ?? [];
+    catList.push(cr);
+    byCategory.set(cr.category, catList);
+
     if (cr.status === "not_run") continue;
+
+    const bare = cr.gotUids.map((u) => u.split(":").pop() ?? u);
+    const emittedBare = cr.emittedUids.map((u) => u.split(":").pop() ?? u);
+    const fullBare = cr.deliveredFullUids.map((u) => u.split(":").pop() ?? u);
+    const refBare = cr.deliveredReferenceUids.map((u) => u.split(":").pop() ?? u);
 
     for (const inc of tc.expectInclude) {
       expectedTotal++;
-      const bare = cr.gotUids.map((u) => u.split(":").pop() ?? u);
-      const emittedBare = cr.emittedUids.map((u) => u.split(":").pop() ?? u);
       if (matchesExpectedRef(cr.gotUids, bare, inc)) expectedHit++;
       if (matchesExpectedRef(cr.emittedUids, emittedBare, inc)) emittedHit++;
+      if (matchesExpectedRef(cr.deliveredFullUids, fullBare, inc)) fullHit++;
+      if (matchesExpectedRef(cr.deliveredReferenceUids, refBare, inc)) refHit++;
     }
+
+    const allowed = new Set([...tc.expectInclude, ...tc.acceptable]);
+    const unjudgedSet = new Set(tc.unjudged);
+    for (let j = 0; j < cr.gotUids.length; j++) {
+      if (refMatchesEntry(cr.gotUids[j]!, bare[j]!, unjudgedSet)) continue;
+      selectedJudgedTotal++;
+      if (refMatchesEntry(cr.gotUids[j]!, bare[j]!, allowed)) selectedHit++;
+    }
+    for (let j = 0; j < cr.emittedUids.length; j++) {
+      if (refMatchesEntry(cr.emittedUids[j]!, emittedBare[j]!, unjudgedSet)) continue;
+      deliveredJudgedTotal++;
+      if (refMatchesEntry(cr.emittedUids[j]!, emittedBare[j]!, allowed)) deliveredHit++;
+    }
+
+    if (cr.reciprocalRank !== null) rrValues.push(cr.reciprocalRank);
+    if (cr.ndcg !== null) ndcgValues.push(cr.ndcg);
+
     noiseCount += cr.noiseUids.length;
+    unjudgedCount += cr.unjudgedUids.length;
     totalReturned += cr.gotUids.length;
     nicheLeaks += cr.nicheLeakUids.length;
     missingDeps += cr.missingDependencies.length;
+    if (cr.emittedUids.length > 0) {
+      activeCount++;
+      tokenTotal += cr.estimatedTokens;
+    }
+
+    if (tc.mustAbstain) {
+      mustAbstainTotal++;
+      if (cr.emittedUids.length > 0) mustAbstainFalse++;
+    }
 
     if (tc.expectDormant !== undefined) {
       const dormantOk = !cr.failures.some((f) => f.startsWith("expected_dormant:"));
@@ -191,6 +360,20 @@ function finalizeReport(
   const correctDorm = expDormantCorrect + expNonDormantCorrect;
   const lexicalCases = caseResults.filter((c) => c.requires === "lexical");
   const semanticCases = caseResults.filter((c) => c.requires === "semantic");
+  const perCategory: Record<string, EvalBucketMetrics> = {};
+  for (const [cat, items] of byCategory.entries()) {
+    perCategory[cat] = toBucket(items);
+  }
+  const recallMetric = {
+    hit: expectedHit,
+    total: expectedTotal,
+    rate: expectedTotal > 0 ? round4(expectedHit / expectedTotal) : 1,
+  };
+  const deliveredMetric = {
+    hit: emittedHit,
+    total: expectedTotal,
+    rate: expectedTotal > 0 ? round4(emittedHit / expectedTotal) : 1,
+  };
 
   return {
     suite: suite.name,
@@ -198,33 +381,87 @@ function finalizeReport(
     all: toBucket(caseResults),
     lexical: toBucket(lexicalCases),
     semantic: toBucket(semanticCases),
-    expectedRecall: {
-      hit: expectedHit,
+    semanticBreakdown,
+    expectedRecall: recallMetric,
+    candidateRecallAtK: recallMetric,
+    emittedCoverage: deliveredMetric,
+    deliveredCoverage: deliveredMetric,
+    fullCoverage: {
+      hit: fullHit,
       total: expectedTotal,
-      rate: expectedTotal > 0 ? Number((expectedHit / expectedTotal).toFixed(4)) : 1,
+      rate: expectedTotal > 0 ? round4(fullHit / expectedTotal) : 1,
     },
-    emittedCoverage: {
-      hit: emittedHit,
+    referenceCoverage: {
+      hit: refHit,
       total: expectedTotal,
-      rate: expectedTotal > 0 ? Number((emittedHit / expectedTotal).toFixed(4)) : 1,
+      rate: expectedTotal > 0 ? round4(refHit / expectedTotal) : 1,
+    },
+    selectedPrecision: {
+      hit: selectedHit,
+      total: selectedJudgedTotal,
+      rate: selectedJudgedTotal > 0 ? round4(selectedHit / selectedJudgedTotal) : null,
+    },
+    deliveredPrecision: {
+      hit: deliveredHit,
+      total: deliveredJudgedTotal,
+      rate: deliveredJudgedTotal > 0 ? round4(deliveredHit / deliveredJudgedTotal) : null,
+    },
+    mrr: rrValues.length > 0 ? round4(rrValues.reduce((a, b) => a + b, 0) / rrValues.length) : null,
+    ndcg: ndcgValues.length > 0 ? round4(ndcgValues.reduce((a, b) => a + b, 0) / ndcgValues.length) : null,
+    mustAbstain: {
+      total: mustAbstainTotal,
+      falseActivations: mustAbstainFalse,
+      rate: mustAbstainTotal > 0 ? round4(mustAbstainFalse / mustAbstainTotal) : null,
     },
     noise: {
       count: noiseCount,
       totalReturned,
-      rate: totalReturned > 0 ? Number((noiseCount / totalReturned).toFixed(4)) : 0,
+      rate: totalReturned > 0 ? round4(noiseCount / totalReturned) : 0,
+    },
+    unjudgedCount,
+    tokenCost: {
+      total: tokenTotal,
+      avgPerActive: activeCount > 0 ? round4(tokenTotal / activeCount) : 0,
     },
     nicheLeaks,
     missingDependencies: missingDeps,
     dormancyAccuracy: {
       correct: correctDorm,
       total: totalDorm,
-      rate: totalDorm > 0 ? Number((correctDorm / totalDorm).toFixed(4)) : 1,
+      rate: totalDorm > 0 ? round4(correctDorm / totalDorm) : 1,
       expectedDormantCorrect: expDormantCorrect,
       expectedDormantTotal: expDormantTotal,
       expectedNonDormantCorrect: expNonDormantCorrect,
       expectedNonDormantTotal: expNonDormantTotal,
     },
+    perCategory,
     cases: caseResults,
+  };
+}
+
+export function diffEvalReports(baseline: EvalReport, candidate: EvalReport): EvalReportDiff {
+  const baseMap = new Map(baseline.cases.map((c) => [c.id, c]));
+  const regressedCases: string[] = [];
+  const improvedCases: string[] = [];
+  for (const cc of candidate.cases) {
+    const bc = baseMap.get(cc.id);
+    if (!bc || bc.status === "not_run" || cc.status === "not_run") continue;
+    if (bc.passed && !cc.passed) regressedCases.push(cc.id);
+    if (!bc.passed && cc.passed) improvedCases.push(cc.id);
+  }
+  const diffOpt = (a: number | null, b: number | null) =>
+    a === null || b === null ? null : round4(b - a);
+  return {
+    suite: candidate.suite,
+    candidateRecallDelta: round4(candidate.candidateRecallAtK.rate - baseline.candidateRecallAtK.rate),
+    deliveredCoverageDelta: round4(candidate.deliveredCoverage.rate - baseline.deliveredCoverage.rate),
+    noiseRateDelta: round4(candidate.noise.rate - baseline.noise.rate),
+    mrrDelta: diffOpt(baseline.mrr, candidate.mrr),
+    ndcgDelta: diffOpt(baseline.ndcg, candidate.ndcg),
+    mustAbstainDelta: candidate.mustAbstain.falseActivations - baseline.mustAbstain.falseActivations,
+    tokenTotalDelta: candidate.tokenCost.total - baseline.tokenCost.total,
+    regressedCases,
+    improvedCases,
   };
 }
 
@@ -234,10 +471,18 @@ export function evaluateSuite(
   baseOptions: Omit<MatchOptions, "excludeDomains"> & { excludeDomains?: string[]; format?: FormatChecklistOptions } = {},
 ): EvalReport {
   const formatOpts = baseOptions.format ?? { maxItems: baseOptions.maxItems ?? 10, maxTokens: 450 };
+  const semanticBreakdown: SemanticBreakdown = {
+    invokedPositive: 0,
+    invokedNegative: 0,
+    skipped: 0,
+    unavailable: 0,
+    error: 0,
+  };
   const caseResults: EvalCaseResult[] = suite.cases.map((tc: ProbeCase) => {
     const id = tc.id ?? tc.name ?? "unnamed";
     const category = tc.category ?? tc.type ?? "general";
     if (tc.requires === "semantic") {
+      semanticBreakdown.skipped++;
       return {
         id,
         category,
@@ -246,10 +491,17 @@ export function evaluateSuite(
         passed: false,
         gotUids: [],
         emittedUids: [],
+        deliveredFullUids: [],
+        deliveredReferenceUids: [],
         noiseUids: [],
+        unjudgedUids: [],
         nicheLeakUids: [],
         missingDependencies: [],
+        estimatedTokens: 0,
+        reciprocalRank: null,
+        ndcg: null,
         failures: [],
+        semanticStatus: "skipped",
       };
     }
     const res = matchQuery(graph, tc.prompt, {
@@ -259,7 +511,7 @@ export function evaluateSuite(
     return scoreCase(graph, tc, res, formatOpts);
   });
 
-  return finalizeReport(suite, "lexical", caseResults);
+  return finalizeReport(suite, "lexical", caseResults, semanticBreakdown);
 }
 
 export async function evaluateSuiteSemantic(
@@ -274,6 +526,13 @@ export async function evaluateSuiteSemantic(
     hardMaxTokens: config.selection.hardMaxTokens,
     detailLevel: config.selection.detailLevel,
   };
+  const semanticBreakdown: SemanticBreakdown = {
+    invokedPositive: 0,
+    invokedNegative: 0,
+    skipped: 0,
+    unavailable: 0,
+    error: 0,
+  };
   const caseResults: EvalCaseResult[] = [];
   for (const tc of suite.cases) {
     const caseCfg: ResolvedBuzzwordsConfig = {
@@ -284,24 +543,44 @@ export async function evaluateSuiteSemantic(
       },
     };
     const { match, trace } = await runSelectionWithTrace(graph, tc.prompt, caseCfg);
-    if (tc.requires === "semantic" && (!config.decision.enabled || trace.semantic?.status === "unavailable")) {
-      caseResults.push({
-        id: tc.id ?? tc.name ?? "unnamed",
-        category: tc.category ?? tc.type ?? "general",
-        requires: tc.requires,
-        status: "not_run",
-        passed: false,
-        gotUids: match.matches.map((m) => m.node.uid),
-        emittedUids: [],
-        noiseUids: [],
-        nicheLeakUids: [],
-        missingDependencies: [],
-        failures: [],
-        semanticStatus: trace.semantic?.status ?? "disabled",
-      });
-      continue;
+    const semStatus = trace.semantic?.status ?? (config.decision.enabled ? "skipped" : "disabled");
+    if (tc.requires === "semantic") {
+      if (!config.decision.enabled || semStatus === "skipped" || semStatus === "disabled") {
+        semanticBreakdown.skipped++;
+      } else if (semStatus === "unavailable") {
+        semanticBreakdown.unavailable++;
+      } else if (semStatus === "error") {
+        semanticBreakdown.error++;
+      } else if (match.matches.length > 0) {
+        semanticBreakdown.invokedPositive++;
+      } else {
+        semanticBreakdown.invokedNegative++;
+      }
+      if (!config.decision.enabled || semStatus === "unavailable" || semStatus === "error") {
+        caseResults.push({
+          id: tc.id ?? tc.name ?? "unnamed",
+          category: tc.category ?? tc.type ?? "general",
+          requires: tc.requires,
+          status: "not_run",
+          passed: false,
+          gotUids: match.matches.map((m) => m.node.uid),
+          emittedUids: [],
+          deliveredFullUids: [],
+          deliveredReferenceUids: [],
+          noiseUids: [],
+          unjudgedUids: [],
+          nicheLeakUids: [],
+          missingDependencies: [],
+          estimatedTokens: 0,
+          reciprocalRank: null,
+          ndcg: null,
+          failures: [],
+          semanticStatus: semStatus,
+        });
+        continue;
+      }
     }
     caseResults.push(scoreCase(graph, tc, match, formatOpts, trace.semantic?.status));
   }
-  return finalizeReport(suite, "semantic", caseResults);
+  return finalizeReport(suite, "semantic", caseResults, semanticBreakdown);
 }

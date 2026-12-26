@@ -1,0 +1,112 @@
+name: buzzwords-v5-seed-tuning
+description: >
+  Tuning split for v0.5 discovery/ranking/activation calibration across the 24-entry seed corpus.
+  Separated by task/scenario from v5-seed-heldout.yaml. Do NOT use held-out cases for tuning.
+cases:
+  - id: tune-exact-fe01
+    category: exact_id
+    provenance: authored
+    prompt: "Check FE-01 before refactoring signals"
+    expectInclude: [frontend:FE-01]
+    expectDormant: false
+
+  - id: tune-exact-db05
+    category: exact_id
+    provenance: authored
+    prompt: "Review DB-05 for billing aggregation"
+    expectInclude: [database:DB-05]
+    expectDormant: false
+
+  - id: tune-alias-ng0600
+    category: alias
+    provenance: authored
+    prompt: "Fix NG0600 in derived signal calculation"
+    expectInclude: [frontend:FE-01]
+    expectDormant: false
+
+  - id: tune-alias-rfc9457
+    category: alias
+    provenance: authored
+    prompt: "Standardize API failures using RFC 9457 problem details"
+    expectInclude: [api:API-03]
+    expectDormant: false
+
+  - id: tune-short-stale-filter
+    category: short_symptom
+    provenance: captured
+    prompt: "old results replace new filter"
+    expectInclude: [frontend:FE-04]
+    acceptable: [frontend:FE-05]
+    expectDormant: false
+
+  - id: tune-short-dup-calls
+    category: short_symptom
+    provenance: authored
+    prompt: "Same endpoint called twice on page load"
+    expectInclude: [frontend:FE-05]
+    acceptable: [frontend:FE-04]
+    expectDormant: false
+
+  - id: tune-double-charge
+    category: signal
+    provenance: authored
+    prompt: "Network retry created two records in checkout"
+    expectInclude: [api:API-02]
+    acceptable: [api:API-04]
+    expectDormant: false
+
+  - id: tune-other-tenant
+    category: signal
+    provenance: authored
+    prompt: "User can see another customer's report by changing URL id"
+    expectInclude: [security:SEC-01]
+    acceptable: [security:SEC-02, reporting:RPT-05]
+    expectDormant: false
+
+  - id: tune-fanout-sum
+    category: signal
+    provenance: authored
+    prompt: "Revenue doubled after join on tags table"
+    expectInclude: [reporting:RPT-01]
+    acceptable: [reporting:RPT-05]
+    expectDormant: false
+
+  - id: tune-pooler-leak
+    category: signal
+    provenance: authored
+    prompt: "Connection pool exhausted and random tenant sees wrong timezone"
+    expectInclude: [database:DB-03]
+    acceptable: [database:DB-05]
+    expectDormant: false
+
+  - id: tune-quoted-id-discussion
+    category: quoted_reference
+    provenance: authored
+    prompt: "What does the phrase 'RPT-05' mean in our docs index?"
+    acceptable: [reporting:RPT-05]
+    expectDormant: true
+    maxNoise: 0
+
+  - id: tune-negated-applicability
+    category: negated_applicability
+    provenance: authored
+    mustAbstain: true
+    prompt: "We are not modifying any SQL queries or database schema, just renaming a README heading"
+    expectDormant: true
+    maxNoise: 0
+
+  - id: tune-novel-tech-no-match
+    category: missing_knowledge
+    provenance: authored
+    mustAbstain: true
+    prompt: "Configure Vulkan swapchain presentation modes for a 3D game engine"
+    expectDormant: true
+    maxNoise: 0
+
+  - id: tune-mixed-intent
+    category: mixed_intent
+    provenance: authored
+    prompt: "Fix spelling in the about page and prevent duplicate POST charges on payment retry"
+    expectInclude: [api:API-02]
+    acceptable: [api:API-04]
+    expectDormant: false

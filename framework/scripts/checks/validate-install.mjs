@@ -87,7 +87,7 @@ try {
   }
   fs.writeFileSync(relCfgPath, relCfg.replace("autoTriggerHarvester: false", "autoTriggerHarvester: true"), "utf8");
 
-  const ccInstall = path.join(workDir, "Claude Code cache/buzzwords-marketplace/buzzwords/0.4.0");
+  const ccInstall = path.join(workDir, "Claude Code cache/buzzwords-marketplace/buzzwords/0.5.0");
   const apInstall = path.join(workDir, "Agent Plugins/buzzwords");
   const ccData = path.join(workDir, "cc-data");
   const apData = path.join(workDir, "ap-data");

@@ -391,7 +391,8 @@ describe("v0.4.0 Milestone 1 foundation fixes", () => {
       expect(routed.match.matches[0]?.relatedEdges?.some((e) => e.type === "depends-on")).toBe(true);
       expect(routed.trace.semantic?.changedMembership).toBe(true);
 
-      // Rerank before truncation: maxItems = 1, lexical favors BT-01 (always) over BT-02 (situational), rerank promotes BT-02
+      // Rerank before truncation (legacy v0.4.0 scorer): maxItems = 1, lexical favors BT-01 (always) over BT-02 (situational), rerank promotes BT-02
+      cfg.selection.strategy = "legacy";
       cfg.selection.maxChecklistItems = 1;
       const reranked = await runSelectionWithTrace(graph, "button tactile reduced", cfg);
       expect(reranked.match.matches[0]?.node.uid).toBe("motion:BT-02");

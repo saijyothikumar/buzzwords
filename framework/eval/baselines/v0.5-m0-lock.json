@@ -1,0 +1,2657 @@
+{
+  "lockedAt": "2026-12-24T18:55:50.038Z",
+  "mode": "initial-m0-baseline",
+  "reason": "Freeze v0.4.0 baseline metrics and held-out split hashes before M1-M4 edits.",
+  "nodeVersion": "v24.21.0",
+  "platform": "win32-x64",
+  "minScore": 1,
+  "thresholds": {
+    "maxRecallDropPp": 0.02,
+    "maxItems": 6,
+    "maxTokens": 450,
+    "minScore": 1
+  },
+  "thresholdHash": "85ffb66708c6750b7c10332320341f22aeaae78cd70e5eba2f4274a1112d879f",
+  "lockedFileHashes": {
+    "tests/fixtures/eval/retrieval-eval.yaml": "46d5458ce5c3d9bface7335dea236fa84f0e1a976297ab9cf3c8cde99185246e",
+    "tests/fixtures/eval/v5-seed-heldout.yaml": "3929afd3fde5fe16397a720e559634dacd501410be8ef36c3a27eac97a81ecab",
+    "tests/fixtures/eval/v5-must-abstain.yaml": "6485682311ead49544b663037703c619a4a8894cc00fae97eb61ef2072627f49"
+  },
+  "reports": {
+    "fixtures": {
+      "suite": "buzzwords-curated-eval",
+      "mode": "lexical",
+      "all": {
+        "total": 20,
+        "passed": 17,
+        "notRun": 3,
+        "passRate": 1
+      },
+      "lexical": {
+        "total": 17,
+        "passed": 17,
+        "notRun": 0,
+        "passRate": 1
+      },
+      "semantic": {
+        "total": 3,
+        "passed": 0,
+        "notRun": 3,
+        "passRate": null
+      },
+      "semanticBreakdown": {
+        "invokedPositive": 0,
+        "invokedNegative": 0,
+        "skipped": 3,
+        "unavailable": 0,
+        "error": 0
+      },
+      "expectedRecall": {
+        "hit": 17,
+        "total": 17,
+        "rate": 1
+      },
+      "candidateRecallAtK": {
+        "hit": 17,
+        "total": 17,
+        "rate": 1
+      },
+      "emittedCoverage": {
+        "hit": 17,
+        "total": 17,
+        "rate": 1
+      },
+      "deliveredCoverage": {
+        "hit": 17,
+        "total": 17,
+        "rate": 1
+      },
+      "fullCoverage": {
+        "hit": 17,
+        "total": 17,
+        "rate": 1
+      },
+      "referenceCoverage": {
+        "hit": 0,
+        "total": 17,
+        "rate": 0
+      },
+      "selectedPrecision": {
+        "hit": 21,
+        "total": 23,
+        "rate": 0.913
+      },
+      "deliveredPrecision": {
+        "hit": 21,
+        "total": 23,
+        "rate": 0.913
+      },
+      "mrr": 0.9615,
+      "ndcg": 0.9716,
+      "mustAbstain": {
+        "total": 0,
+        "falseActivations": 0,
+        "rate": null
+      },
+      "noise": {
+        "count": 2,
+        "totalReturned": 23,
+        "rate": 0.087
+      },
+      "unjudgedCount": 0,
+      "tokenCost": {
+        "total": 879,
+        "avgPerActive": 62.7857
+      },
+      "nicheLeaks": 0,
+      "missingDependencies": 0,
+      "dormancyAccuracy": {
+        "correct": 16,
+        "total": 16,
+        "rate": 1,
+        "expectedDormantCorrect": 3,
+        "expectedDormantTotal": 3,
+        "expectedNonDormantCorrect": 13,
+        "expectedNonDormantTotal": 13
+      },
+      "perCategory": {
+        "exact_id": {
+          "total": 2,
+          "passed": 2,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "alias": {
+          "total": 2,
+          "passed": 2,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "exact_term": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "conflict": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "minimum": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "exclusion": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "multi_domain": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "paraphrase": {
+          "total": 2,
+          "passed": 2,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "cross_domain_tension": {
+          "total": 2,
+          "passed": 2,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "parked": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "dormancy": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "safety": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "hard_paraphrase": {
+          "total": 3,
+          "passed": 0,
+          "notRun": 3,
+          "passRate": null
+        },
+        "false_positive": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        }
+      },
+      "cases": [
+        {
+          "id": "exact-id-bt02",
+          "category": "exact_id",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "motion:BT-02",
+            "motion:BT-01"
+          ],
+          "emittedUids": [
+            "motion:BT-02",
+            "motion:BT-01"
+          ],
+          "deliveredFullUids": [
+            "motion:BT-02",
+            "motion:BT-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 68,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "exact-id-be01",
+          "category": "exact_id",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "backend:BE-01"
+          ],
+          "emittedUids": [
+            "backend:BE-01"
+          ],
+          "deliveredFullUids": [
+            "backend:BE-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 46,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "alias-stale-cache",
+          "category": "alias",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "backend:BE-01"
+          ],
+          "emittedUids": [
+            "backend:BE-01"
+          ],
+          "deliveredFullUids": [
+            "backend:BE-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 46,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "alias-prepared-statements",
+          "category": "alias",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-01"
+          ],
+          "emittedUids": [
+            "security:SEC-01"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 40,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "terminology-button-motion",
+          "category": "exact_term",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "motion:BT-01",
+            "motion:BT-02"
+          ],
+          "emittedUids": [
+            "motion:BT-01",
+            "motion:BT-02"
+          ],
+          "deliveredFullUids": [
+            "motion:BT-01",
+            "motion:BT-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 68,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "conflict-form-validation",
+          "category": "conflict",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "backend:FV-01",
+            "backend:FV-02",
+            "backend:FV-03"
+          ],
+          "emittedUids": [
+            "backend:FV-01",
+            "backend:FV-02",
+            "backend:FV-03"
+          ],
+          "deliveredFullUids": [
+            "backend:FV-01",
+            "backend:FV-02",
+            "backend:FV-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 101,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "required-minimum-motion",
+          "category": "minimum",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "motion:BT-03",
+            "motion:BT-01"
+          ],
+          "emittedUids": [
+            "motion:BT-03",
+            "motion:BT-01"
+          ],
+          "deliveredFullUids": [
+            "motion:BT-03",
+            "motion:BT-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 66,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "negative-trigger-sql",
+          "category": "exclusion",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "backend:BE-01",
+            "security:SEC-01"
+          ],
+          "emittedUids": [
+            "backend:BE-01",
+            "security:SEC-01"
+          ],
+          "deliveredFullUids": [
+            "backend:BE-01",
+            "security:SEC-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "backend:BE-01"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 88,
+          "reciprocalRank": 0.5,
+          "ndcg": 0.6309,
+          "failures": []
+        },
+        {
+          "id": "cross-domain-cache-auth",
+          "category": "multi_domain",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-02",
+            "backend:BE-01"
+          ],
+          "emittedUids": [
+            "security:SEC-02",
+            "backend:BE-01"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-02",
+            "backend:BE-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 76,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "paraphrase-motion-feel",
+          "category": "paraphrase",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "motion:BT-02"
+          ],
+          "emittedUids": [
+            "motion:BT-02"
+          ],
+          "deliveredFullUids": [
+            "motion:BT-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 44,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "paraphrase-security-default-deny",
+          "category": "paraphrase",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-02"
+          ],
+          "emittedUids": [
+            "security:SEC-02"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 42,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "cross-domain-sql-and-motion",
+          "category": "cross_domain_tension",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-01"
+          ],
+          "emittedUids": [
+            "security:SEC-01"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 53,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "parked-isolation",
+          "category": "parked",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "backend:BE-01"
+          ],
+          "emittedUids": [
+            "backend:BE-01"
+          ],
+          "deliveredFullUids": [
+            "backend:BE-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "backend:BE-01"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 46,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        },
+        {
+          "id": "dormant-irrelevant",
+          "category": "dormancy",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        },
+        {
+          "id": "prototype-safety",
+          "category": "safety",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        },
+        {
+          "id": "hard-paraphrase-stale-read",
+          "category": "hard_paraphrase",
+          "requires": "semantic",
+          "status": "not_run",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [],
+          "semanticStatus": "skipped"
+        },
+        {
+          "id": "hard-paraphrase-sqli",
+          "category": "hard_paraphrase",
+          "requires": "semantic",
+          "status": "not_run",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [],
+          "semanticStatus": "skipped"
+        },
+        {
+          "id": "hard-paraphrase-vestibular",
+          "category": "hard_paraphrase",
+          "requires": "semantic",
+          "status": "not_run",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [],
+          "semanticStatus": "skipped"
+        },
+        {
+          "id": "hard-cross-domain-sql-plus-button",
+          "category": "cross_domain_tension",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-01",
+            "motion:BT-02",
+            "motion:BT-01"
+          ],
+          "emittedUids": [
+            "security:SEC-01",
+            "motion:BT-02",
+            "motion:BT-01"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-01",
+            "motion:BT-02",
+            "motion:BT-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 95,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "hard-generic-word-collision",
+          "category": "false_positive",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        }
+      ]
+    },
+    "seedTuning": {
+      "suite": "buzzwords-v5-seed-tuning",
+      "mode": "lexical",
+      "all": {
+        "total": 14,
+        "passed": 12,
+        "notRun": 0,
+        "passRate": 0.8571
+      },
+      "lexical": {
+        "total": 14,
+        "passed": 12,
+        "notRun": 0,
+        "passRate": 0.8571
+      },
+      "semantic": {
+        "total": 0,
+        "passed": 0,
+        "notRun": 0,
+        "passRate": null
+      },
+      "semanticBreakdown": {
+        "invokedPositive": 0,
+        "invokedNegative": 0,
+        "skipped": 0,
+        "unavailable": 0,
+        "error": 0
+      },
+      "expectedRecall": {
+        "hit": 11,
+        "total": 11,
+        "rate": 1
+      },
+      "candidateRecallAtK": {
+        "hit": 11,
+        "total": 11,
+        "rate": 1
+      },
+      "emittedCoverage": {
+        "hit": 11,
+        "total": 11,
+        "rate": 1
+      },
+      "deliveredCoverage": {
+        "hit": 11,
+        "total": 11,
+        "rate": 1
+      },
+      "fullCoverage": {
+        "hit": 11,
+        "total": 11,
+        "rate": 1
+      },
+      "referenceCoverage": {
+        "hit": 0,
+        "total": 11,
+        "rate": 0
+      },
+      "selectedPrecision": {
+        "hit": 17,
+        "total": 61,
+        "rate": 0.2787
+      },
+      "deliveredPrecision": {
+        "hit": 17,
+        "total": 61,
+        "rate": 0.2787
+      },
+      "mrr": 1,
+      "ndcg": 0.9423,
+      "mustAbstain": {
+        "total": 2,
+        "falseActivations": 1,
+        "rate": 0.5
+      },
+      "noise": {
+        "count": 44,
+        "totalReturned": 61,
+        "rate": 0.7213
+      },
+      "unjudgedCount": 0,
+      "tokenCost": {
+        "total": 3794,
+        "avgPerActive": 291.8462
+      },
+      "nicheLeaks": 0,
+      "missingDependencies": 0,
+      "dormancyAccuracy": {
+        "correct": 12,
+        "total": 14,
+        "rate": 0.8571,
+        "expectedDormantCorrect": 1,
+        "expectedDormantTotal": 3,
+        "expectedNonDormantCorrect": 11,
+        "expectedNonDormantTotal": 11
+      },
+      "perCategory": {
+        "exact_id": {
+          "total": 2,
+          "passed": 2,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "alias": {
+          "total": 2,
+          "passed": 2,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "short_symptom": {
+          "total": 2,
+          "passed": 2,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "signal": {
+          "total": 4,
+          "passed": 4,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "quoted_reference": {
+          "total": 1,
+          "passed": 0,
+          "notRun": 0,
+          "passRate": 0
+        },
+        "negated_applicability": {
+          "total": 1,
+          "passed": 0,
+          "notRun": 0,
+          "passRate": 0
+        },
+        "missing_knowledge": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "mixed_intent": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        }
+      },
+      "cases": [
+        {
+          "id": "tune-exact-fe01",
+          "category": "exact_id",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "frontend:FE-01",
+            "security:SEC-01",
+            "frontend:FE-02"
+          ],
+          "emittedUids": [
+            "frontend:FE-01",
+            "security:SEC-01",
+            "frontend:FE-02"
+          ],
+          "deliveredFullUids": [
+            "frontend:FE-01",
+            "security:SEC-01",
+            "frontend:FE-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "security:SEC-01",
+            "frontend:FE-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 193,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "tune-exact-db05",
+          "category": "exact_id",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "database:DB-05"
+          ],
+          "emittedUids": [
+            "database:DB-05"
+          ],
+          "deliveredFullUids": [
+            "database:DB-05"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 72,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "tune-alias-ng0600",
+          "category": "alias",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "frontend:FE-01",
+            "api:API-02"
+          ],
+          "emittedUids": [
+            "frontend:FE-01",
+            "api:API-02"
+          ],
+          "deliveredFullUids": [
+            "frontend:FE-01",
+            "api:API-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 137,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "tune-alias-rfc9457",
+          "category": "alias",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "api:API-03",
+            "api:API-02",
+            "api:API-04",
+            "frontend:FE-05"
+          ],
+          "emittedUids": [
+            "api:API-03",
+            "api:API-02",
+            "api:API-04",
+            "frontend:FE-05"
+          ],
+          "deliveredFullUids": [
+            "api:API-03",
+            "api:API-02",
+            "api:API-04",
+            "frontend:FE-05"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-02",
+            "api:API-04",
+            "frontend:FE-05"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 255,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "tune-short-stale-filter",
+          "category": "short_symptom",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "frontend:FE-04",
+            "reporting:RPT-05",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-02",
+            "frontend:FE-03"
+          ],
+          "emittedUids": [
+            "frontend:FE-04",
+            "reporting:RPT-05",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-02",
+            "frontend:FE-03"
+          ],
+          "deliveredFullUids": [
+            "frontend:FE-04",
+            "reporting:RPT-05",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-02",
+            "frontend:FE-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-05",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-02",
+            "frontend:FE-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 364,
+          "reciprocalRank": 1,
+          "ndcg": 0.8262,
+          "failures": []
+        },
+        {
+          "id": "tune-short-dup-calls",
+          "category": "short_symptom",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "frontend:FE-05",
+            "api:API-05",
+            "api:API-02",
+            "api:API-03",
+            "api:API-01"
+          ],
+          "emittedUids": [
+            "frontend:FE-05",
+            "api:API-05",
+            "api:API-02",
+            "api:API-03",
+            "api:API-01"
+          ],
+          "deliveredFullUids": [
+            "frontend:FE-05",
+            "api:API-05",
+            "api:API-02",
+            "api:API-03",
+            "api:API-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "api:API-02",
+            "api:API-03",
+            "api:API-01"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 315,
+          "reciprocalRank": 1,
+          "ndcg": 0.8262,
+          "failures": []
+        },
+        {
+          "id": "tune-double-charge",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "api:API-02",
+            "api:API-01",
+            "database:DB-04",
+            "security:SEC-02",
+            "api:API-04",
+            "frontend:FE-05"
+          ],
+          "emittedUids": [
+            "api:API-02",
+            "api:API-01",
+            "database:DB-04",
+            "security:SEC-02",
+            "api:API-04",
+            "frontend:FE-05"
+          ],
+          "deliveredFullUids": [
+            "api:API-02",
+            "api:API-01",
+            "database:DB-04",
+            "security:SEC-02",
+            "api:API-04",
+            "frontend:FE-05"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-01",
+            "database:DB-04",
+            "security:SEC-02",
+            "frontend:FE-05"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 371,
+          "reciprocalRank": 1,
+          "ndcg": 0.9328,
+          "failures": []
+        },
+        {
+          "id": "tune-other-tenant",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-01",
+            "reporting:RPT-01",
+            "security:SEC-02",
+            "api:API-05",
+            "security:SEC-03",
+            "reporting:RPT-03"
+          ],
+          "emittedUids": [
+            "security:SEC-01",
+            "reporting:RPT-01",
+            "security:SEC-02",
+            "api:API-05",
+            "security:SEC-03",
+            "reporting:RPT-03"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-01",
+            "reporting:RPT-01",
+            "security:SEC-02",
+            "api:API-05",
+            "security:SEC-03",
+            "reporting:RPT-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-01",
+            "api:API-05",
+            "security:SEC-03",
+            "reporting:RPT-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 373,
+          "reciprocalRank": 1,
+          "ndcg": 0.8473,
+          "failures": []
+        },
+        {
+          "id": "tune-fanout-sum",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "reporting:RPT-01",
+            "reporting:RPT-05",
+            "security:SEC-03",
+            "security:SEC-02",
+            "database:DB-02"
+          ],
+          "emittedUids": [
+            "reporting:RPT-01",
+            "reporting:RPT-05",
+            "security:SEC-03",
+            "security:SEC-02",
+            "database:DB-02"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-01",
+            "reporting:RPT-05",
+            "security:SEC-03",
+            "security:SEC-02",
+            "database:DB-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "security:SEC-03",
+            "security:SEC-02",
+            "database:DB-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 313,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "tune-pooler-leak",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "database:DB-03",
+            "database:DB-05",
+            "api:API-05",
+            "security:SEC-01",
+            "reporting:RPT-02",
+            "security:SEC-02"
+          ],
+          "emittedUids": [
+            "database:DB-03",
+            "database:DB-05",
+            "api:API-05",
+            "security:SEC-01",
+            "reporting:RPT-02",
+            "security:SEC-02"
+          ],
+          "deliveredFullUids": [
+            "database:DB-03",
+            "database:DB-05",
+            "api:API-05",
+            "security:SEC-01",
+            "reporting:RPT-02",
+            "security:SEC-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "security:SEC-01",
+            "reporting:RPT-02",
+            "security:SEC-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 374,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "tune-quoted-id-discussion",
+          "category": "quoted_reference",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "reporting:RPT-05",
+            "database:DB-01",
+            "security:SEC-02",
+            "database:DB-02",
+            "frontend:FE-03"
+          ],
+          "emittedUids": [
+            "reporting:RPT-05",
+            "database:DB-01",
+            "security:SEC-02",
+            "database:DB-02",
+            "frontend:FE-03"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-05",
+            "database:DB-01",
+            "security:SEC-02",
+            "database:DB-02",
+            "frontend:FE-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "database:DB-01",
+            "security:SEC-02",
+            "database:DB-02",
+            "frontend:FE-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 294,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "max_noise_exceeded:4>0"
+          ]
+        },
+        {
+          "id": "tune-negated-applicability",
+          "category": "negated_applicability",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "database:DB-04",
+            "security:SEC-03",
+            "database:DB-01",
+            "api:API-05",
+            "security:SEC-02",
+            "reporting:RPT-04"
+          ],
+          "emittedUids": [
+            "database:DB-04",
+            "security:SEC-03",
+            "database:DB-01",
+            "api:API-05",
+            "security:SEC-02",
+            "reporting:RPT-04"
+          ],
+          "deliveredFullUids": [
+            "database:DB-04",
+            "security:SEC-03",
+            "database:DB-01",
+            "api:API-05",
+            "security:SEC-02",
+            "reporting:RPT-04"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "database:DB-04",
+            "security:SEC-03",
+            "database:DB-01",
+            "api:API-05",
+            "security:SEC-02",
+            "reporting:RPT-04"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 363,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:database:DB-04,security:SEC-03,database:DB-01,api:API-05,security:SEC-02,reporting:RPT-04",
+            "max_noise_exceeded:6>0"
+          ]
+        },
+        {
+          "id": "tune-novel-tech-no-match",
+          "category": "missing_knowledge",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        },
+        {
+          "id": "tune-mixed-intent",
+          "category": "mixed_intent",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "api:API-02",
+            "api:API-05",
+            "api:API-01",
+            "frontend:FE-05",
+            "api:API-04",
+            "reporting:RPT-03"
+          ],
+          "emittedUids": [
+            "api:API-02",
+            "api:API-05",
+            "api:API-01",
+            "frontend:FE-05",
+            "api:API-04",
+            "reporting:RPT-03"
+          ],
+          "deliveredFullUids": [
+            "api:API-02",
+            "api:API-05",
+            "api:API-01",
+            "frontend:FE-05",
+            "api:API-04",
+            "reporting:RPT-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "api:API-01",
+            "frontend:FE-05",
+            "reporting:RPT-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 370,
+          "reciprocalRank": 1,
+          "ndcg": 0.9328,
+          "failures": []
+        }
+      ]
+    },
+    "seedHeldout": {
+      "suite": "buzzwords-v5-seed-heldout",
+      "mode": "lexical",
+      "all": {
+        "total": 17,
+        "passed": 12,
+        "notRun": 2,
+        "passRate": 0.8
+      },
+      "lexical": {
+        "total": 15,
+        "passed": 12,
+        "notRun": 0,
+        "passRate": 0.8
+      },
+      "semantic": {
+        "total": 2,
+        "passed": 0,
+        "notRun": 2,
+        "passRate": null
+      },
+      "semanticBreakdown": {
+        "invokedPositive": 0,
+        "invokedNegative": 0,
+        "skipped": 2,
+        "unavailable": 0,
+        "error": 0
+      },
+      "expectedRecall": {
+        "hit": 13,
+        "total": 13,
+        "rate": 1
+      },
+      "candidateRecallAtK": {
+        "hit": 13,
+        "total": 13,
+        "rate": 1
+      },
+      "emittedCoverage": {
+        "hit": 13,
+        "total": 13,
+        "rate": 1
+      },
+      "deliveredCoverage": {
+        "hit": 13,
+        "total": 13,
+        "rate": 1
+      },
+      "fullCoverage": {
+        "hit": 13,
+        "total": 13,
+        "rate": 1
+      },
+      "referenceCoverage": {
+        "hit": 0,
+        "total": 13,
+        "rate": 0
+      },
+      "selectedPrecision": {
+        "hit": 18,
+        "total": 74,
+        "rate": 0.2432
+      },
+      "deliveredPrecision": {
+        "hit": 18,
+        "total": 74,
+        "rate": 0.2432
+      },
+      "mrr": 1,
+      "ndcg": 0.9318,
+      "mustAbstain": {
+        "total": 3,
+        "falseActivations": 3,
+        "rate": 1
+      },
+      "noise": {
+        "count": 56,
+        "totalReturned": 74,
+        "rate": 0.7568
+      },
+      "unjudgedCount": 0,
+      "tokenCost": {
+        "total": 4606,
+        "avgPerActive": 307.0667
+      },
+      "nicheLeaks": 0,
+      "missingDependencies": 0,
+      "dormancyAccuracy": {
+        "correct": 12,
+        "total": 15,
+        "rate": 0.8,
+        "expectedDormantCorrect": 0,
+        "expectedDormantTotal": 3,
+        "expectedNonDormantCorrect": 12,
+        "expectedNonDormantTotal": 12
+      },
+      "perCategory": {
+        "signal": {
+          "total": 10,
+          "passed": 10,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "multi_domain": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "explicit_lookup": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "meta_release_note": {
+          "total": 1,
+          "passed": 0,
+          "notRun": 0,
+          "passRate": 0
+        },
+        "negated_applicability": {
+          "total": 1,
+          "passed": 0,
+          "notRun": 0,
+          "passRate": 0
+        },
+        "unrelated_ui_copy": {
+          "total": 1,
+          "passed": 0,
+          "notRun": 0,
+          "passRate": 0
+        },
+        "hard_paraphrase": {
+          "total": 2,
+          "passed": 0,
+          "notRun": 2,
+          "passRate": null
+        }
+      },
+      "cases": [
+        {
+          "id": "ho-onpush-blank",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "frontend:FE-02",
+            "reporting:RPT-01",
+            "security:SEC-01",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-04"
+          ],
+          "emittedUids": [
+            "frontend:FE-02",
+            "reporting:RPT-01",
+            "security:SEC-01",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-04"
+          ],
+          "deliveredFullUids": [
+            "frontend:FE-02",
+            "reporting:RPT-01",
+            "security:SEC-01",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-04"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-01",
+            "security:SEC-01",
+            "security:SEC-03",
+            "api:API-02",
+            "frontend:FE-04"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 381,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "ho-focus-vanish",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "frontend:FE-03",
+            "reporting:RPT-01",
+            "security:SEC-03",
+            "api:API-05",
+            "reporting:RPT-02",
+            "security:SEC-01"
+          ],
+          "emittedUids": [
+            "frontend:FE-03",
+            "reporting:RPT-01",
+            "security:SEC-03",
+            "api:API-05",
+            "reporting:RPT-02",
+            "security:SEC-01"
+          ],
+          "deliveredFullUids": [
+            "frontend:FE-03",
+            "reporting:RPT-01",
+            "security:SEC-03",
+            "api:API-05",
+            "reporting:RPT-02",
+            "security:SEC-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-01",
+            "security:SEC-03",
+            "api:API-05",
+            "reporting:RPT-02",
+            "security:SEC-01"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 361,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "ho-deep-pagination",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "api:API-01",
+            "api:API-05",
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "frontend:FE-05"
+          ],
+          "emittedUids": [
+            "api:API-01",
+            "api:API-05",
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "frontend:FE-05"
+          ],
+          "deliveredFullUids": [
+            "api:API-01",
+            "api:API-05",
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "frontend:FE-05"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "frontend:FE-05"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 374,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "ho-export-oom",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "api:API-05",
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "security:SEC-03",
+            "database:DB-03",
+            "api:API-02"
+          ],
+          "emittedUids": [
+            "api:API-05",
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "security:SEC-03",
+            "database:DB-03",
+            "api:API-02"
+          ],
+          "deliveredFullUids": [
+            "api:API-05",
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "security:SEC-03",
+            "database:DB-03",
+            "api:API-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-02",
+            "security:SEC-01",
+            "security:SEC-03",
+            "api:API-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 379,
+          "reciprocalRank": 1,
+          "ndcg": 0.8199,
+          "failures": []
+        },
+        {
+          "id": "ho-sqli-sort",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-03",
+            "api:API-05",
+            "reporting:RPT-01",
+            "database:DB-02",
+            "database:DB-01",
+            "api:API-02"
+          ],
+          "emittedUids": [
+            "security:SEC-03",
+            "api:API-05",
+            "reporting:RPT-01",
+            "database:DB-02",
+            "database:DB-01",
+            "api:API-02"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-03",
+            "api:API-05",
+            "reporting:RPT-01",
+            "database:DB-02",
+            "database:DB-01",
+            "api:API-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "reporting:RPT-01",
+            "database:DB-02",
+            "database:DB-01",
+            "api:API-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 369,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "ho-service-role",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "security:SEC-02",
+            "security:SEC-01",
+            "api:API-05",
+            "api:API-04",
+            "api:API-02",
+            "database:DB-03"
+          ],
+          "emittedUids": [
+            "security:SEC-02",
+            "security:SEC-01",
+            "api:API-05",
+            "api:API-04",
+            "api:API-02",
+            "database:DB-03"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-02",
+            "security:SEC-01",
+            "api:API-05",
+            "api:API-04",
+            "api:API-02",
+            "database:DB-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "api:API-04",
+            "api:API-02",
+            "database:DB-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 369,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "ho-soft-delete-report",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "database:DB-04",
+            "reporting:RPT-02",
+            "database:DB-05",
+            "api:API-05",
+            "security:SEC-02",
+            "api:API-02"
+          ],
+          "emittedUids": [
+            "database:DB-04",
+            "reporting:RPT-02",
+            "database:DB-05",
+            "api:API-05",
+            "security:SEC-02",
+            "api:API-02"
+          ],
+          "deliveredFullUids": [
+            "database:DB-04",
+            "reporting:RPT-02",
+            "database:DB-05",
+            "api:API-05",
+            "security:SEC-02",
+            "api:API-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "database:DB-05",
+            "api:API-05",
+            "security:SEC-02",
+            "api:API-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 373,
+          "reciprocalRank": 1,
+          "ndcg": 0.879,
+          "failures": []
+        },
+        {
+          "id": "ho-excel-rollup",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "reporting:RPT-02",
+            "api:API-05",
+            "database:DB-04",
+            "database:DB-05",
+            "reporting:RPT-03",
+            "security:SEC-02"
+          ],
+          "emittedUids": [
+            "reporting:RPT-02",
+            "api:API-05",
+            "database:DB-04",
+            "database:DB-05",
+            "reporting:RPT-03",
+            "security:SEC-02"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-02",
+            "api:API-05",
+            "database:DB-04",
+            "database:DB-05",
+            "reporting:RPT-03",
+            "security:SEC-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "database:DB-04",
+            "database:DB-05",
+            "reporting:RPT-03",
+            "security:SEC-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 371,
+          "reciprocalRank": 1,
+          "ndcg": 0.7262,
+          "failures": []
+        },
+        {
+          "id": "ho-quiet-days",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "reporting:RPT-04",
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "frontend:FE-01",
+            "security:SEC-01",
+            "security:SEC-03"
+          ],
+          "emittedUids": [
+            "reporting:RPT-04",
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "frontend:FE-01",
+            "security:SEC-01",
+            "security:SEC-03"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-04",
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "frontend:FE-01",
+            "security:SEC-01",
+            "security:SEC-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-01",
+            "reporting:RPT-02",
+            "frontend:FE-01",
+            "security:SEC-01",
+            "security:SEC-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 376,
+          "reciprocalRank": 1,
+          "ndcg": 0.8262,
+          "failures": []
+        },
+        {
+          "id": "ho-replica-freshness",
+          "category": "signal",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "reporting:RPT-03",
+            "reporting:RPT-02",
+            "database:DB-05",
+            "database:DB-04",
+            "security:SEC-02",
+            "database:DB-03"
+          ],
+          "emittedUids": [
+            "reporting:RPT-03",
+            "reporting:RPT-02",
+            "database:DB-05",
+            "database:DB-04",
+            "security:SEC-02",
+            "database:DB-03"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-03",
+            "reporting:RPT-02",
+            "database:DB-05",
+            "database:DB-04",
+            "security:SEC-02",
+            "database:DB-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-02",
+            "database:DB-05",
+            "database:DB-04",
+            "security:SEC-02",
+            "database:DB-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 376,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "ho-cross-domain-slow-report",
+          "category": "multi_domain",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "database:DB-01",
+            "reporting:RPT-05",
+            "database:DB-02",
+            "database:DB-04",
+            "api:API-05",
+            "database:DB-05"
+          ],
+          "emittedUids": [
+            "database:DB-01",
+            "reporting:RPT-05",
+            "database:DB-02",
+            "database:DB-04",
+            "api:API-05",
+            "database:DB-05"
+          ],
+          "deliveredFullUids": [
+            "database:DB-01",
+            "reporting:RPT-05",
+            "database:DB-02",
+            "database:DB-04",
+            "api:API-05",
+            "database:DB-05"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "database:DB-04",
+            "database:DB-05"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 350,
+          "reciprocalRank": 1,
+          "ndcg": 0.9307,
+          "failures": []
+        },
+        {
+          "id": "ho-explicit-lookup",
+          "category": "explicit_lookup",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [
+            "api:API-01"
+          ],
+          "emittedUids": [
+            "api:API-01"
+          ],
+          "deliveredFullUids": [
+            "api:API-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 70,
+          "reciprocalRank": 1,
+          "ndcg": 1,
+          "failures": []
+        },
+        {
+          "id": "ho-must-abstain-release-419",
+          "category": "meta_release_note",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "emittedUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 190,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:reporting:RPT-05,database:DB-05,reporting:RPT-04",
+            "max_noise_exceeded:3>0"
+          ]
+        },
+        {
+          "id": "ho-must-abstain-negated-auth",
+          "category": "negated_applicability",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "security:SEC-01",
+            "security:SEC-04",
+            "frontend:FE-05"
+          ],
+          "emittedUids": [
+            "security:SEC-01",
+            "security:SEC-04",
+            "frontend:FE-05"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-01",
+            "security:SEC-04",
+            "frontend:FE-05"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "security:SEC-01",
+            "security:SEC-04",
+            "frontend:FE-05"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 192,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:security:SEC-01,security:SEC-04,frontend:FE-05",
+            "max_noise_exceeded:3>0"
+          ]
+        },
+        {
+          "id": "ho-must-abstain-unrelated-css",
+          "category": "unrelated_ui_copy",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "security:SEC-02"
+          ],
+          "emittedUids": [
+            "security:SEC-02"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "security:SEC-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 75,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:security:SEC-02",
+            "max_noise_exceeded:1>0"
+          ]
+        },
+        {
+          "id": "ho-semantic-money-float",
+          "category": "hard_paraphrase",
+          "requires": "semantic",
+          "status": "not_run",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [],
+          "semanticStatus": "skipped"
+        },
+        {
+          "id": "ho-semantic-fallback-secret",
+          "category": "hard_paraphrase",
+          "requires": "semantic",
+          "status": "not_run",
+          "passed": false,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [],
+          "semanticStatus": "skipped"
+        }
+      ]
+    },
+    "mustAbstain": {
+      "suite": "buzzwords-v5-must-abstain",
+      "mode": "lexical",
+      "all": {
+        "total": 10,
+        "passed": 4,
+        "notRun": 0,
+        "passRate": 0.4
+      },
+      "lexical": {
+        "total": 10,
+        "passed": 4,
+        "notRun": 0,
+        "passRate": 0.4
+      },
+      "semantic": {
+        "total": 0,
+        "passed": 0,
+        "notRun": 0,
+        "passRate": null
+      },
+      "semanticBreakdown": {
+        "invokedPositive": 0,
+        "invokedNegative": 0,
+        "skipped": 0,
+        "unavailable": 0,
+        "error": 0
+      },
+      "expectedRecall": {
+        "hit": 0,
+        "total": 0,
+        "rate": 1
+      },
+      "candidateRecallAtK": {
+        "hit": 0,
+        "total": 0,
+        "rate": 1
+      },
+      "emittedCoverage": {
+        "hit": 0,
+        "total": 0,
+        "rate": 1
+      },
+      "deliveredCoverage": {
+        "hit": 0,
+        "total": 0,
+        "rate": 1
+      },
+      "fullCoverage": {
+        "hit": 0,
+        "total": 0,
+        "rate": 1
+      },
+      "referenceCoverage": {
+        "hit": 0,
+        "total": 0,
+        "rate": 1
+      },
+      "selectedPrecision": {
+        "hit": 0,
+        "total": 15,
+        "rate": 0
+      },
+      "deliveredPrecision": {
+        "hit": 0,
+        "total": 15,
+        "rate": 0
+      },
+      "mrr": null,
+      "ndcg": null,
+      "mustAbstain": {
+        "total": 10,
+        "falseActivations": 6,
+        "rate": 0.6
+      },
+      "noise": {
+        "count": 15,
+        "totalReturned": 15,
+        "rate": 1
+      },
+      "unjudgedCount": 0,
+      "tokenCost": {
+        "total": 970,
+        "avgPerActive": 161.6667
+      },
+      "nicheLeaks": 0,
+      "missingDependencies": 0,
+      "dormancyAccuracy": {
+        "correct": 4,
+        "total": 10,
+        "rate": 0.4,
+        "expectedDormantCorrect": 4,
+        "expectedDormantTotal": 10,
+        "expectedNonDormantCorrect": 0,
+        "expectedNonDormantTotal": 0
+      },
+      "perCategory": {
+        "meta_release_note": {
+          "total": 2,
+          "passed": 0,
+          "notRun": 0,
+          "passRate": 0
+        },
+        "meta_planning": {
+          "total": 2,
+          "passed": 0,
+          "notRun": 0,
+          "passRate": 0
+        },
+        "unrelated_ui_copy": {
+          "total": 2,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 0.5
+        },
+        "unrelated_nontech": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        },
+        "unrelated_tech": {
+          "total": 2,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 0.5
+        },
+        "safety_noise": {
+          "total": 1,
+          "passed": 1,
+          "notRun": 0,
+          "passRate": 1
+        }
+      },
+      "cases": [
+        {
+          "id": "canary-antigravity-419-meta-release",
+          "category": "meta_release_note",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "emittedUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-05",
+            "database:DB-05",
+            "reporting:RPT-04"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 190,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:reporting:RPT-05,database:DB-05,reporting:RPT-04",
+            "max_noise_exceeded:3>0"
+          ]
+        },
+        {
+          "id": "canary-antigravity-399-git-release",
+          "category": "meta_release_note",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "frontend:FE-02",
+            "security:SEC-04"
+          ],
+          "emittedUids": [
+            "frontend:FE-02",
+            "security:SEC-04"
+          ],
+          "deliveredFullUids": [
+            "frontend:FE-02",
+            "security:SEC-04"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "frontend:FE-02",
+            "security:SEC-04"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 133,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:frontend:FE-02,security:SEC-04",
+            "max_noise_exceeded:2>0"
+          ]
+        },
+        {
+          "id": "canary-chat-000-audit-organize",
+          "category": "meta_planning",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "reporting:RPT-02",
+            "api:API-01"
+          ],
+          "emittedUids": [
+            "reporting:RPT-02",
+            "api:API-01"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-02",
+            "api:API-01"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-02",
+            "api:API-01"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 134,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:reporting:RPT-02,api:API-01",
+            "max_noise_exceeded:2>0"
+          ]
+        },
+        {
+          "id": "canary-chat-002-plan-feedback-loop",
+          "category": "meta_planning",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "api:API-05",
+            "security:SEC-01",
+            "database:DB-01",
+            "database:DB-04",
+            "frontend:FE-04",
+            "reporting:RPT-03"
+          ],
+          "emittedUids": [
+            "api:API-05",
+            "security:SEC-01",
+            "database:DB-01",
+            "database:DB-04",
+            "frontend:FE-04",
+            "reporting:RPT-03"
+          ],
+          "deliveredFullUids": [
+            "api:API-05",
+            "security:SEC-01",
+            "database:DB-01",
+            "database:DB-04",
+            "frontend:FE-04",
+            "reporting:RPT-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "api:API-05",
+            "security:SEC-01",
+            "database:DB-01",
+            "database:DB-04",
+            "frontend:FE-04",
+            "reporting:RPT-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 362,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:api:API-05,security:SEC-01,database:DB-01,database:DB-04,frontend:FE-04,reporting:RPT-03",
+            "max_noise_exceeded:6>0"
+          ]
+        },
+        {
+          "id": "canary-seed-css-shade",
+          "category": "unrelated_ui_copy",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "security:SEC-02"
+          ],
+          "emittedUids": [
+            "security:SEC-02"
+          ],
+          "deliveredFullUids": [
+            "security:SEC-02"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "security:SEC-02"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 75,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:security:SEC-02",
+            "max_noise_exceeded:1>0"
+          ]
+        },
+        {
+          "id": "canary-seed-copy-typo",
+          "category": "unrelated_ui_copy",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        },
+        {
+          "id": "canary-unrelated-recipe",
+          "category": "unrelated_nontech",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        },
+        {
+          "id": "canary-unrelated-tech-rust-cli",
+          "category": "unrelated_tech",
+          "requires": "lexical",
+          "status": "failed",
+          "passed": false,
+          "gotUids": [
+            "reporting:RPT-03"
+          ],
+          "emittedUids": [
+            "reporting:RPT-03"
+          ],
+          "deliveredFullUids": [
+            "reporting:RPT-03"
+          ],
+          "deliveredReferenceUids": [],
+          "noiseUids": [
+            "reporting:RPT-03"
+          ],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 76,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": [
+            "expected_dormant:true",
+            "must_abstain_breach:reporting:RPT-03",
+            "max_noise_exceeded:1>0"
+          ]
+        },
+        {
+          "id": "canary-unrelated-tech-docker-readme",
+          "category": "unrelated_tech",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        },
+        {
+          "id": "canary-prototype-pollution-tokens",
+          "category": "safety_noise",
+          "requires": "lexical",
+          "status": "passed",
+          "passed": true,
+          "gotUids": [],
+          "emittedUids": [],
+          "deliveredFullUids": [],
+          "deliveredReferenceUids": [],
+          "noiseUids": [],
+          "unjudgedUids": [],
+          "nicheLeakUids": [],
+          "missingDependencies": [],
+          "estimatedTokens": 0,
+          "reciprocalRank": null,
+          "ndcg": null,
+          "failures": []
+        }
+      ]
+    }
+  }
+}

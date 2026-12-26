@@ -1,4 +1,4 @@
-# Buzzwords Framework (`v0.4.0`)
+# Buzzwords Framework (`v0.5.0`)
 
 Development package for the self-contained [../plugin/](../plugin/) (Claude Code & Agent Plugins `1.1.0`) and [../plugin-antigravity/](../plugin-antigravity/) (Antigravity IDE) artifacts. No build or `npm install` runs on the user's machine.
 

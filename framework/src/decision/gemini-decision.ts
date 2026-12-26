@@ -204,6 +204,47 @@ export async function routeDomainsWithDecision(
   return res.domains;
 }
 
+/**
+ * Rank entries for semantic routing shortlist instead of arbitrary graph-order slice(0, limit).
+ * Uses lightweight domain/summary/alias overlap + priority tie-breaking so large corpora get fair coverage.
+ */
+export function selectSemanticShortlist(
+  entries: GraphNode[],
+  prompt: string,
+  limit: number,
+): GraphNode[] {
+  if (entries.length <= limit) return entries;
+  const qWords = new Set(
+    prompt
+      .toLowerCase()
+      .split(/[^a-z0-9_-]+/)
+      .filter((w) => w.length >= 3),
+  );
+  const scored = entries.map((node) => {
+    const hay = [
+      node.id ?? "",
+      node.name,
+      node.domain,
+      node.summary,
+      ...node.aliases,
+      ...(node.signals ?? []),
+    ]
+      .join(" ")
+      .toLowerCase();
+    let overlap = 0;
+    for (const w of qWords) {
+      if (hay.includes(w)) overlap++;
+    }
+    const prioBoost = node.priority === "always" ? 0.5 : node.priority === "situational" ? 0.2 : 0;
+    return { node, score: overlap + prioBoost };
+  });
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.node.uid.localeCompare(b.node.uid);
+  });
+  return scored.slice(0, limit).map((s) => s.node);
+}
+
 export async function scoreEntriesWithDecisionDetailed(
   settings: DecisionSettings,
   prompt: string,
@@ -217,7 +258,7 @@ export async function scoreEntriesWithDecisionDetailed(
     return { scores: null, meta: { status: "skipped", reason: "disabled_or_no_entries", durationMs: 0, eligibleCount, evaluatedCount: 0 } };
   }
   const limit = Math.max(1, options.maxCandidates ?? settings.maxRouteCandidates ?? 60);
-  const subset = entries.slice(0, limit);
+  const subset = selectSemanticShortlist(entries, prompt, limit);
   const evaluatedCount = subset.length;
   const questions: Record<string, DecisionQuestion> = {};
   subset.forEach((node, idx) => {

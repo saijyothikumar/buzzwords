@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { resolveActivePackDirs } from "../packs/manager.js";
 import type { ProjectScope, ResolvedBuzzwordsConfig } from "../schemas/config.js";
 
 const PROJECT_MARKER_REL = path.join(".buzzwords", "project.yaml");
@@ -86,6 +87,23 @@ export interface ProjectScopeOptions {
   excludeSourcesDir?: string;
 }
 
+function findNearestMarkerRoot(startDir: string, boundaryDir?: string): string | undefined {
+  let current = canonicalizePath(startDir);
+  const homeNorm = normForCompare(os.homedir());
+  const boundNorm = boundaryDir ? normForCompare(boundaryDir) : undefined;
+  while (true) {
+    const curNorm = normForCompare(current);
+    if (boundNorm && !isSameOrInside(current, boundaryDir!)) return undefined;
+    if (curNorm !== homeNorm && fs.existsSync(path.join(current, PROJECT_MARKER_REL))) {
+      return current;
+    }
+    if (boundNorm && curNorm === boundNorm) return undefined;
+    const parent = path.dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
+
 export function resolveProjectScope(options: ProjectScopeOptions): ProjectScope {
   const { projectDir, explicitProjectRoot, workspaceRoot, relOverlayDir, excludeSourcesDir } = options;
 
@@ -117,18 +135,21 @@ export function resolveProjectScope(options: ProjectScopeOptions): ProjectScope 
   }
 
   const homeNorm = normForCompare(os.homedir());
-  if (workspaceRoot?.trim()) {
-    const wsRoot = canonicalizePath(workspaceRoot);
-    if (normForCompare(wsRoot) !== homeNorm) {
-      const overlayDir = filterOverlay(findOverlayWithinRoot(canonicalTarget, wsRoot, relOverlayDir));
-      return { root: wsRoot, key: hashProjectRoot(wsRoot), mode: "explicit", overlayDir };
-    }
+  const wsBoundary = workspaceRoot?.trim() ? canonicalizePath(workspaceRoot) : undefined;
+  const markerRoot = findNearestMarkerRoot(canonicalTarget, wsBoundary);
+  if (markerRoot) {
+    const overlayDir = filterOverlay(findOverlayWithinRoot(canonicalTarget, markerRoot, relOverlayDir));
+    return { root: markerRoot, key: hashProjectRoot(markerRoot), mode: "marker", overlayDir };
+  }
+
+  if (wsBoundary && normForCompare(wsBoundary) !== homeNorm) {
+    const overlayDir = filterOverlay(findOverlayWithinRoot(canonicalTarget, wsBoundary, relOverlayDir));
+    return { root: wsBoundary, key: hashProjectRoot(wsBoundary), mode: "explicit", overlayDir };
   }
 
   if (normForCompare(canonicalTarget) !== homeNorm) {
-    const hasMarker = fs.existsSync(path.join(canonicalTarget, PROJECT_MARKER_REL));
     const localOverlay = filterOverlay(findOverlayWithinRoot(canonicalTarget, canonicalTarget, relOverlayDir));
-    if (hasMarker || localOverlay) {
+    if (localOverlay) {
       return {
         root: canonicalTarget,
         key: hashProjectRoot(canonicalTarget),
@@ -178,21 +199,45 @@ export function withRuntimePaths(
   const projectBaseDir =
     projectScope.key && baseDataDir ? path.join(baseDataDir, "projects", projectScope.key) : undefined;
 
-  const stateDir = projectBaseDir ? path.join(projectBaseDir, "state") : baseStateDir;
+  const stateDir = projectBaseDir
+    ? path.join(projectBaseDir, "state")
+    : projectScope.key
+      ? path.join(baseStateDir, "projects", projectScope.key)
+      : baseStateDir;
   const indexDir =
     projectScope.overlayDir && projectBaseDir
       ? path.join(projectBaseDir, "index")
-      : projectScope.overlayDir && projectScope.key
+      : projectScope.key && (projectScope.overlayDir || !baseDataDir)
         ? path.join(baseIndexDir, "projects", projectScope.key)
         : baseIndexDir;
+
+  const packsRootDir = baseDataDir ? path.join(baseDataDir, "packs") : path.join(baseStateDir, "packs");
+  const projectPacksRootDir = projectBaseDir
+    ? path.join(projectBaseDir, "packs")
+    : projectScope.key
+      ? path.join(stateDir, "packs")
+      : undefined;
+  const packSourcesDirs = resolveActivePackDirs(packsRootDir, projectPacksRootDir);
+  const projectHasOwnPacks = projectPacksRootDir
+    ? fs.existsSync(path.join(projectPacksRootDir, "active.json"))
+    : false;
+  const finalIndexDir =
+    projectHasOwnPacks && projectBaseDir
+      ? path.join(projectBaseDir, "index")
+      : projectHasOwnPacks && projectScope.key
+        ? path.join(baseIndexDir, "projects", projectScope.key)
+        : indexDir;
 
   return {
     ...config,
     projectScope,
     resolvedPaths: {
       sourcesDir: config.resolvedPaths.sourcesDir,
+      packSourcesDirs,
+      packsRootDir,
+      projectPacksRootDir,
       projectSourcesDir: projectScope.overlayDir,
-      indexDir,
+      indexDir: finalIndexDir,
       stateDir,
       parkingDir: path.join(stateDir, "parking"),
       telemetryFile: path.join(stateDir, "telemetry.jsonl"),

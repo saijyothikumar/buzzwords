@@ -1,0 +1,135 @@
+name: buzzwords-v5-seed-heldout
+description: >
+  FROZEN untouched held-out evaluation split for Buzzwords v0.5.
+  SHA-256 hash locked by framework/scripts/checks/check-eval-drift.mjs.
+  NEVER tune thresholds or copy prompts from this file into training/rules.
+cases:
+  - id: ho-onpush-blank
+    category: signal
+    provenance: authored
+    prompt: "Data arrives from API but screen stays blank until I click somewhere"
+    expectInclude: [frontend:FE-02]
+    expectDormant: false
+
+  - id: ho-focus-vanish
+    category: signal
+    provenance: authored
+    prompt: "Keyboard focus disappears when tabbing through table rows"
+    expectInclude: [frontend:FE-03]
+    expectDormant: false
+
+  - id: ho-deep-pagination
+    category: signal
+    provenance: authored
+    prompt: "Duplicate rows on next page and deep page times out"
+    expectInclude: [api:API-01]
+    expectDormant: false
+
+  - id: ho-export-oom
+    category: signal
+    provenance: authored
+    prompt: "Large CSV export crashes server memory and exhausts connection pool"
+    expectInclude: [api:API-05]
+    acceptable: [database:DB-03, api:API-01]
+    expectDormant: false
+
+  - id: ho-sqli-sort
+    category: signal
+    provenance: authored
+    prompt: "Dynamic ORDER BY concatenates string from query parameter"
+    expectInclude: [security:SEC-03]
+    expectDormant: false
+
+  - id: ho-service-role
+    category: signal
+    provenance: authored
+    prompt: "Background job using Supabase service key exposes every tenant"
+    expectInclude: [security:SEC-02]
+    acceptable: [security:SEC-01]
+    expectDormant: false
+
+  - id: ho-soft-delete-report
+    category: signal
+    provenance: authored
+    prompt: "Deleted records reappear in monthly export and dashboard totals"
+    expectInclude: [database:DB-04]
+    acceptable: [reporting:RPT-02, reporting:RPT-05]
+    expectDormant: false
+
+  - id: ho-excel-rollup
+    category: signal
+    provenance: authored
+    prompt: "Excel export total disagrees with dashboard percentage rollup"
+    expectInclude: [reporting:RPT-02]
+    acceptable: [reporting:RPT-05, reporting:RPT-01]
+    expectDormant: false
+
+  - id: ho-quiet-days
+    category: signal
+    provenance: authored
+    prompt: "Chart drops quiet days and renders no data as zero"
+    expectInclude: [reporting:RPT-04]
+    acceptable: [database:DB-05]
+    expectDormant: false
+
+  - id: ho-replica-freshness
+    category: signal
+    provenance: authored
+    prompt: "Just saved change does not show on dashboard hours behind"
+    expectInclude: [reporting:RPT-03]
+    expectDormant: false
+
+  - id: ho-cross-domain-slow-report
+    category: multi_domain
+    provenance: authored
+    prompt: "Slow report query ignores index and revenue totals disagree across reports"
+    expectInclude: [database:DB-01, reporting:RPT-05]
+    acceptable: [reporting:RPT-01, api:API-05, database:DB-02]
+    expectDormant: false
+
+  - id: ho-explicit-lookup
+    category: explicit_lookup
+    provenance: authored
+    prompt: "Look up our rule on keyset pagination vs offset"
+    expectInclude: [api:API-01]
+    expectDormant: false
+
+  - id: ho-must-abstain-release-419
+    category: meta_release_note
+    provenance: captured
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "remove what shipped, Date, version, test host, I said to keep it minimal."
+
+  - id: ho-must-abstain-negated-auth
+    category: negated_applicability
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Do not touch auth tokens or permissions; just bump the copyright year in LICENSE"
+
+  - id: ho-must-abstain-unrelated-css
+    category: unrelated_ui_copy
+    provenance: authored
+    mustAbstain: true
+    expectDormant: true
+    maxNoise: 0
+    prompt: "Change the footer background shade to a darker grey"
+
+  - id: ho-semantic-money-float
+    category: hard_paraphrase
+    provenance: authored
+    requires: semantic
+    prompt: "Invoice sums lose a cent due to binary floating point arithmetic"
+    expectInclude: [database:DB-05]
+    expectDormant: false
+
+  - id: ho-semantic-fallback-secret
+    category: hard_paraphrase
+    provenance: authored
+    requires: semantic
+    prompt: "Server silently starts with an insecure hardcoded signing password when env var is missing"
+    expectInclude: [security:SEC-04]
+    expectDormant: false

@@ -1,0 +1,135 @@
+{
+  "generatedAt": "2026-12-24T19:25:00.029Z",
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "cpuModel": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "cpuCores": 12,
+    "nodeVersion": "v24.21.0",
+    "warmupIters": 3,
+    "warmIters": 20
+  },
+  "results": [
+    {
+      "size": 24,
+      "corpusKind": "real-seed-corpus",
+      "coldCompileMs": 134.31,
+      "indexBytes": 117705,
+      "coldSubprocessMs": 175.52,
+      "concurrent4Ms": 53.87,
+      "peakRssMb": 76.83,
+      "warmActive": {
+        "p50Ms": 15.41,
+        "p95Ms": 17.07,
+        "p99Ms": 17.27,
+        "maxMs": 17.27,
+        "deadlineFailures": 0
+      },
+      "warmNoMatch": {
+        "p50Ms": 9.71,
+        "p95Ms": 15.02,
+        "p99Ms": 15.76,
+        "maxMs": 15.76,
+        "deadlineFailures": 0
+      },
+      "warmLongMixed": {
+        "p50Ms": 14.88,
+        "p95Ms": 21.36,
+        "p99Ms": 21.85,
+        "maxMs": 21.85,
+        "deadlineFailures": 0
+      }
+    },
+    {
+      "size": 100,
+      "corpusKind": "synthetic",
+      "coldCompileMs": 263.71,
+      "indexBytes": 116318,
+      "coldSubprocessMs": 208.49,
+      "concurrent4Ms": 61.02,
+      "peakRssMb": 93.79,
+      "warmActive": {
+        "p50Ms": 22.83,
+        "p95Ms": 29.35,
+        "p99Ms": 31.27,
+        "maxMs": 31.27,
+        "deadlineFailures": 0
+      },
+      "warmNoMatch": {
+        "p50Ms": 24.86,
+        "p95Ms": 35.03,
+        "p99Ms": 35.74,
+        "maxMs": 35.74,
+        "deadlineFailures": 0
+      },
+      "warmLongMixed": {
+        "p50Ms": 19.71,
+        "p95Ms": 34.45,
+        "p99Ms": 56.51,
+        "maxMs": 56.51,
+        "deadlineFailures": 0
+      }
+    },
+    {
+      "size": 500,
+      "corpusKind": "synthetic",
+      "coldCompileMs": 1113.6,
+      "indexBytes": 590481,
+      "coldSubprocessMs": 169.34,
+      "concurrent4Ms": 359.25,
+      "peakRssMb": 142.18,
+      "warmActive": {
+        "p50Ms": 89.65,
+        "p95Ms": 110.94,
+        "p99Ms": 114.38,
+        "maxMs": 114.38,
+        "deadlineFailures": 0
+      },
+      "warmNoMatch": {
+        "p50Ms": 71.67,
+        "p95Ms": 86.96,
+        "p99Ms": 91.09,
+        "maxMs": 91.09,
+        "deadlineFailures": 0
+      },
+      "warmLongMixed": {
+        "p50Ms": 92.57,
+        "p95Ms": 115.27,
+        "p99Ms": 118.11,
+        "maxMs": 118.11,
+        "deadlineFailures": 0
+      }
+    },
+    {
+      "size": 5000,
+      "corpusKind": "synthetic",
+      "coldCompileMs": 10974.24,
+      "indexBytes": 5948786,
+      "coldSubprocessMs": 192.71,
+      "concurrent4Ms": 3271.62,
+      "peakRssMb": 434.23,
+      "warmActive": {
+        "p50Ms": 810.7,
+        "p95Ms": 928.86,
+        "p99Ms": 1200.2,
+        "maxMs": 1200.2,
+        "deadlineFailures": 0
+      },
+      "warmNoMatch": {
+        "p50Ms": 637.9,
+        "p95Ms": 752.79,
+        "p99Ms": 837.95,
+        "maxMs": 837.95,
+        "deadlineFailures": 0
+      },
+      "warmLongMixed": {
+        "p50Ms": 931.87,
+        "p95Ms": 1020.24,
+        "p99Ms": 1120.5,
+        "maxMs": 1120.5,
+        "deadlineFailures": 0
+      }
+    }
+  ]
+}

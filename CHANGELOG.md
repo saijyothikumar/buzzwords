@@ -2,6 +2,22 @@
 
 All notable changes to Buzzwords are documented in this file.
 
+## [0.5.0] - 2026-12-25
+
+### Precision-First Retrieval (BM25F + Activation Policy)
+- Added conservative ordered tokenizer, clause/negation detection, quoted meta-reference guards, and phrase proximity scoring (`src/matcher/tokenize.ts`).
+- Added native multi-field **BM25F** (and native field-weighted IDF bake-off option) with `sourceHash`-keyed corpus stats and sparse posting-list candidate gathering (`src/matcher/rankers.ts`, zero new runtime dependencies).
+- Added calibrated activation policy (`src/matcher/activation.ts`) separating ranking from injection (`exact`, `alias/signal`, `proximity`, `multi-term`, `domain + independent high-IDF`); promotes family `belongs-to` -> `minimum-of` and `depends-on` targets from qualified anchors without reintroducing abstained entries.
+- Added `selection.strategy: "bm25f" | "legacy"` (default `"bm25f"`; `"legacy"` retained for rollback parity) and lower-ranked token-budget backfill in `checklist/formatter.ts`.
+- Verified results: `mustAbstain` false activations `6/10 -> 0/10`, `seedHeldout` FP `3/3 -> 0/3`, `seedHeldout` noise `75.7% -> 17.6%`, `seedTuning` noise `72.1% -> 14.3%` (`11/11` recall), and `corpus-100` (`0` compile errors, `0/10` FP).
+
+### Foundation Reliability, Evaluation & Semantic Safety
+- Enforced per-hook freshness checking on `UserPromptSubmit` with `size|mtimeMs|ctimeMs|ino` fingerprinting, safe read-only fallback, and bounded `loadedGraphCache` (`compiler.ts`, `hooks/handlers.ts`); added bounded nearest `.buzzwords/project.yaml` walk and no-`dataDir` project isolation (`runtime-paths.ts`).
+- Extended `eval/runner.ts` with `passRate: null` for unexecuted semantic buckets, `mustAbstain`, `maxNoise`, `requireDelivered`, `unjudged`, `MRR`, `nDCG`, precision/coverage splits, `perCategory`, and `diffEvalReports()`.
+- Added frozen drift guard (`scripts/checks/check-eval-drift.mjs`), 3-way bake-off (`scripts/eval-bakeoff.mjs`), and upgraded `bench-latency.mjs` (`24/100/500/5000` sweep, cold subprocess, concurrent burst, RSS).
+- Fixed semantic reranking so low provider probability (`< decision.rejectThreshold`, default `0.35`) truly rejects auto candidates without falling back to lexical injection; replaced graph-order `slice(0, limit)` with `selectSemanticShortlist`.
+- Organized and live-verified research docs under `docs/v0.5-research/` (`33/33` repos, `1,311/1,311` locators, `200/200` draft refs, `21/21` URLs).
+
 ## [0.4.0] - 2026-12-23
 
 ### Foundation Fixes & Config Cleanup

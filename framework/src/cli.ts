@@ -13,6 +13,7 @@ import { extractFrontmatter } from "./parsers/types.js";
 import { checkGeneralizability, checkPrivacy, stageHarvestCandidate } from "./harvester/harvester.js";
 import { isHostHookInvocation, runHostHookCommand } from "./hosts/hook-command.js";
 import { formatSelection, runSelection } from "./matcher/pipeline.js";
+import { runPackCliCommand } from "./packs/cli-command.js";
 import { ENGINE_VERSION } from "./schemas/graph.js";
 import { HarvestCandidateSchema, ProbeSuiteSchema } from "./schemas/hooks.js";
 import {
@@ -23,7 +24,7 @@ import {
   type FeedbackVerdict,
 } from "./telemetry/logger.js";
 
-const BOOLEAN_FLAGS = new Set(["json", "force", "check", "strict", "deterministic", "semantic", "help"]);
+const BOOLEAN_FLAGS = new Set(["json", "force", "check", "strict", "deterministic", "semantic", "help", "global", "dry-run", "offline"]);
 
 export function parseArgs(argv: string[]): {
   command: string;
@@ -481,8 +482,13 @@ async function runCommand(
       return;
     }
 
+    case "pack": {
+      await runPackCliCommand(positionals, flags, config);
+      return;
+    }
+
     default:
-      console.error("Unknown command \"" + command + "\". Available: doctor, build, lint, match, expand, audit, harvest, eval, probe, trace, feedback");
+      console.error("Unknown command \"" + command + "\". Available: doctor, build, lint, match, expand, audit, harvest, eval, probe, trace, feedback, pack");
       process.exitCode = 1;
   }
 }

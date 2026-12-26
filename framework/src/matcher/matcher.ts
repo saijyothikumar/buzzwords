@@ -121,14 +121,14 @@ function matchesPhrase(queryLower: string, phrase: string): boolean {
   return queryLower.includes(p);
 }
 
-function matchesBoundaryPhrase(queryLower: string, phrase: string): boolean {
+export function matchesBoundaryPhrase(queryLower: string, phrase: string): boolean {
   const p = phrase.trim().toLowerCase();
   if (!p) return false;
   const escaped = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?:^|[^a-z0-9_-])${escaped}(?:$|[^a-z0-9_-])`).test(queryLower);
 }
 
-function matchesNamePhrase(queryLower: string, name: string): boolean {
+export function matchesNamePhrase(queryLower: string, name: string): boolean {
   const normalized = name.trim().toLowerCase();
   if (!normalized) return false;
   if (matchesBoundaryPhrase(queryLower, normalized)) return true;

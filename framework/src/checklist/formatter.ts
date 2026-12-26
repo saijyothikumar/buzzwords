@@ -186,7 +186,7 @@ export function formatMicroChecklistDetailed(
 
     if (nextWithFull.tokens <= hardCeiling) {
       items.push({ match: m, line: block, form: "full" });
-      break;
+      continue;
     }
 
     if (items.length === 0) {
@@ -196,7 +196,8 @@ export function formatMicroChecklistDetailed(
         items.push({ match: m, line: expandRef, form: "ref" });
       }
     }
-    break;
+    // Lower-ranked backfill: skip oversized entry and check if a smaller qualified entry fits.
+    continue;
   }
 
   let pkg = renderPackage(items);

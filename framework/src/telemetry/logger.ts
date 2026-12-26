@@ -80,6 +80,10 @@ const ALLOWED_REASON_TAGS = new Set([
   "gemini-decision-2",
   "semantic-route",
   "semantic-rerank",
+  "semantic-reject",
+  "proximity",
+  "term",
+  "activate",
 ]);
 
 export function createTraceId(): string {

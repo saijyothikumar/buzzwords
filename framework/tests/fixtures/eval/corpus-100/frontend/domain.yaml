@@ -1,0 +1,5 @@
+id: frontend
+title: Frontend & Angular
+description: UI state ownership, reactivity, rendering performance, async request hygiene, and accessibility.
+triggers: [frontend, angular, component, template, signal, observable, rxjs, ui, table, grid, focus, browser]
+negativeTriggers: [sql migration, postgres index, pgbouncer, rls policy]

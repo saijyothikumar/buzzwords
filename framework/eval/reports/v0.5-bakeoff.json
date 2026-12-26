@@ -1,0 +1,174 @@
+{
+  "generatedAt": "2026-12-24T19:08:38.036Z",
+  "note": "Tuning + regression + must-abstain ONLY (held-out kept untouched until owner decision gate).",
+  "results": [
+    {
+      "name": "A-control-minScore1",
+      "seed": {
+        "name": "A-control-minScore1",
+        "elapsedMs": 44.12,
+        "suites": {
+          "seedTuning": {
+            "recall": "11/11",
+            "recallRate": 1,
+            "noise": "44/61",
+            "noiseRate": 0.7213,
+            "mrr": 1,
+            "ndcg": 0.9423,
+            "mustAbstainFp": "1/2"
+          },
+          "mustAbstain": {
+            "recall": "0/0",
+            "recallRate": 1,
+            "noise": "15/15",
+            "noiseRate": 1,
+            "mrr": null,
+            "ndcg": null,
+            "mustAbstainFp": "6/10"
+          }
+        }
+      },
+      "fixtures": {
+        "name": "A-control-minScore1",
+        "elapsedMs": 7.85,
+        "suites": {
+          "fixtures": {
+            "recall": "17/17",
+            "recallRate": 1,
+            "noise": "2/23",
+            "noiseRate": 0.087,
+            "mrr": 0.9615,
+            "ndcg": 0.9716,
+            "mustAbstainFp": "0/0"
+          }
+        }
+      }
+    },
+    {
+      "name": "A-control-minScore2",
+      "seed": {
+        "name": "A-control-minScore2",
+        "elapsedMs": 10.35,
+        "suites": {
+          "seedTuning": {
+            "recall": "11/11",
+            "recallRate": 1,
+            "noise": "8/22",
+            "noiseRate": 0.3636,
+            "mrr": 1,
+            "ndcg": 0.9574,
+            "mustAbstainFp": "1/2"
+          },
+          "mustAbstain": {
+            "recall": "0/0",
+            "recallRate": 1,
+            "noise": "2/2",
+            "noiseRate": 1,
+            "mrr": null,
+            "ndcg": null,
+            "mustAbstainFp": "2/10"
+          }
+        }
+      },
+      "fixtures": {
+        "name": "A-control-minScore2",
+        "elapsedMs": 2.47,
+        "suites": {
+          "fixtures": {
+            "recall": "13/17",
+            "recallRate": 0.7647,
+            "noise": "1/17",
+            "noiseRate": 0.0588,
+            "mrr": 0.7308,
+            "ndcg": 0.7408,
+            "mustAbstainFp": "0/0"
+          }
+        }
+      }
+    },
+    {
+      "name": "B-native-idf-t2.2",
+      "seed": {
+        "name": "B-native-idf-t2.2",
+        "elapsedMs": 85.48,
+        "suites": {
+          "seedTuning": {
+            "recall": "11/11",
+            "recallRate": 1,
+            "noise": "25/41",
+            "noiseRate": 0.6098,
+            "mrr": 1,
+            "ndcg": 0.9462,
+            "mustAbstainFp": "1/2"
+          },
+          "mustAbstain": {
+            "recall": "0/0",
+            "recallRate": 1,
+            "noise": "20/20",
+            "noiseRate": 1,
+            "mrr": null,
+            "ndcg": null,
+            "mustAbstainFp": "6/10"
+          }
+        }
+      },
+      "fixtures": {
+        "name": "B-native-idf-t2.2",
+        "elapsedMs": 3.85,
+        "suites": {
+          "fixtures": {
+            "recall": "17/17",
+            "recallRate": 1,
+            "noise": "5/24",
+            "noiseRate": 0.2083,
+            "mrr": 0.9615,
+            "ndcg": 0.9439,
+            "mustAbstainFp": "0/0"
+          }
+        }
+      }
+    },
+    {
+      "name": "C-native-bm25f-t2.5",
+      "seed": {
+        "name": "C-native-bm25f-t2.5",
+        "elapsedMs": 30.87,
+        "suites": {
+          "seedTuning": {
+            "recall": "11/11",
+            "recallRate": 1,
+            "noise": "3/15",
+            "noiseRate": 0.2,
+            "mrr": 1,
+            "ndcg": 0.9809,
+            "mustAbstainFp": "0/2"
+          },
+          "mustAbstain": {
+            "recall": "0/0",
+            "recallRate": 1,
+            "noise": "5/5",
+            "noiseRate": 1,
+            "mrr": null,
+            "ndcg": null,
+            "mustAbstainFp": "3/10"
+          }
+        }
+      },
+      "fixtures": {
+        "name": "C-native-bm25f-t2.5",
+        "elapsedMs": 2.61,
+        "suites": {
+          "fixtures": {
+            "recall": "11/17",
+            "recallRate": 0.6471,
+            "noise": "1/13",
+            "noiseRate": 0.0769,
+            "mrr": 0.6154,
+            "ndcg": 0.6154,
+            "mustAbstainFp": "0/0"
+          }
+        }
+      }
+    }
+  ]
+}

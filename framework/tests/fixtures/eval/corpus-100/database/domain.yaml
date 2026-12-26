@@ -1,0 +1,5 @@
+id: database
+title: Database & PostgreSQL
+description: Query planning, indexing, connection pooling, soft-delete safety, precision numeric types, and timezone semantics.
+triggers: [database, sql, postgres, postgresql, index, explain, query, pgbouncer, pool, migration, schema, timezone]
+negativeTriggers: [css animation, focus visible, keyboard tabbing, angular signal]

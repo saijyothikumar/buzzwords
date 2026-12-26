@@ -1,0 +1,5 @@
+id: reporting
+title: Reporting, Metrics & Dashboards
+description: Data grain, additive vs non-additive measures, fan-out double counting, replica lag, empty vs zero, and metric governance.
+triggers: [report, dashboard, metric, kpi, export, aggregate, grain, revenue, total, chart, analytics, replica]
+negativeTriggers: [css animation, focus ring, onpush]

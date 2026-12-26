@@ -9,8 +9,25 @@ import type {
 } from "../schemas/hooks.js";
 import { hashSessionId, recordTelemetry } from "../telemetry/logger.js";
 
+const ttlCheckCache = new Map<string, number>();
+
 function getFreshGraph(config: ResolvedBuzzwordsConfig, fastCheck = false) {
-  return compileWithConfig(config, { fastCheck }).graph;
+  const ttlMs = config.selection.freshnessTtlMs ?? 0;
+  const idxDir = config.resolvedPaths.indexDir;
+  if (fastCheck && ttlMs > 0) {
+    const lastCheck = ttlCheckCache.get(idxDir) ?? 0;
+    if (Date.now() - lastCheck < ttlMs) {
+      const cached = loadCompiledGraph(idxDir);
+      if (cached) return cached;
+    }
+  }
+  try {
+    const g = compileWithConfig(config, { fastCheck }).graph;
+    if (ttlMs > 0) ttlCheckCache.set(idxDir, Date.now());
+    return g;
+  } catch {
+    return compileWithConfig(config, { fastCheck, write: false }).graph;
+  }
 }
 
 export async function handleHookEvent(
@@ -33,7 +50,12 @@ export async function handleHookEvent(
     case "UserPromptSubmit": {
       const prompt = input.prompt?.trim() ?? "";
       if (!prompt) return {};
-      const graph = loadCompiledGraph(config.resolvedPaths.indexDir) ?? getFreshGraph(config, true);
+      let graph;
+      try {
+        graph = getFreshGraph(config, true);
+      } catch {
+        return {};
+      }
       const { match, trace } = await runSelectionWithTrace(graph, prompt, config);
 
       const formatted = match.dormant

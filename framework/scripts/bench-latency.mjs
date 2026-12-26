@@ -1,30 +1,48 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
 import { compileGraph } from "../dist/graph/compiler.js";
 import { handleHookEvent } from "../dist/hooks/handlers.js";
 import { BuzzwordsConfigSchema } from "../dist/schemas/config.js";
 
-const TOTAL_ENTRIES = 2000;
-const DOMAINS = ["backend", "frontend", "security", "data"];
-const ITERATIONS = 15;
+const frameworkDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const binPath = path.resolve(frameworkDir, "../plugin/bin/buzzwords.mjs");
+
+const DOMAINS = ["backend", "frontend", "security", "data", "reporting"];
+const WARM_ITERS = 20;
+const WARMUP_ITERS = 3;
+
+function parseArg(prefix) {
+  const hit = process.argv.find((a) => a.startsWith(prefix));
+  return hit ? hit.slice(prefix.length) : null;
+}
 
 function percentile(sorted, p) {
+  if (sorted.length === 0) return 0;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
   return Number(sorted[idx].toFixed(2));
 }
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bw-bench-"));
-try {
-  const sourcesDir = path.join(tmp, "sources");
-  const indexDir = path.join(tmp, "index");
-  const stateDir = path.join(tmp, "state");
-  for (const d of DOMAINS) fs.mkdirSync(path.join(sourcesDir, d), { recursive: true });
+function dirSizeBytes(dir) {
+  if (!fs.existsSync(dir)) return 0;
+  let total = 0;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, ent.name);
+    total += ent.isDirectory() ? dirSizeBytes(p) : fs.statSync(p).size;
+  }
+  return total;
+}
 
-  for (let i = 0; i < TOTAL_ENTRIES; i++) {
+function generateSyntheticCorpus(sourcesDir, count) {
+  for (const d of DOMAINS) fs.mkdirSync(path.join(sourcesDir, d), { recursive: true });
+  for (let i = 0; i < count; i++) {
     const dom = DOMAINS[i % DOMAINS.length];
     const id = `${dom.slice(0, 2).toUpperCase()}-${String(i).padStart(4, "0")}`;
+    // Deterministic shared common terms + unique identifiers to stress DF/ranking
+    const bucket = i % 10;
     fs.writeFileSync(
       path.join(sourcesDir, dom, `rule-${i}.md`),
       [
@@ -36,67 +54,182 @@ try {
         "kind: rule",
         "priority: situational",
         "status: active",
-        `summary: Synthetic benchmark rule ${i} covering timeout retry cache validation.`,
+        `summary: Synthetic rule ${i} covering timeout retry cache validation bucket-${bucket} service query.`,
         "---",
-        `Body for rule ${i}.`,
+        `Body for rule ${i}. Includes shared term collision token alpha-${bucket}.`,
       ].join("\n"),
       "utf8",
     );
   }
+}
 
+function makeCfg(baseDir, sourcesDir, indexDir, stateDir) {
   const parsed = BuzzwordsConfigSchema.parse({
     configVersion: 1,
     telemetry: { enabled: false },
     decision: { enabled: false },
   });
-  const cfg = {
+  return {
     ...parsed,
-    configPath: path.join(tmp, "buzzwords.config.yaml"),
-    baseDir: tmp,
+    configPath: path.join(baseDir, "buzzwords.config.yaml"),
+    baseDir,
     resolvedPaths: {
       sourcesDir,
       indexDir,
       stateDir,
       parkingDir: path.join(stateDir, "parking"),
       telemetryFile: path.join(stateDir, "telemetry.jsonl"),
-      activeChecklistFile: path.join(stateDir, "active-checklist.json"),
     },
   };
+}
 
-  const tCompile = performance.now();
-  compileGraph({ sourcesDir, indexDir });
-  const coldCompileMs = Number((performance.now() - tCompile).toFixed(2));
+async function benchSize(size) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `bw-bench-${size}-`));
+  try {
+    const sourcesDir =
+      size === 24
+        ? path.join(frameworkDir, "tests/fixtures/eval/seed-corpus")
+        : path.join(tmp, "sources");
+    const indexDir = path.join(tmp, "index");
+    const stateDir = path.join(tmp, "state");
+    if (size !== 24) generateSyntheticCorpus(sourcesDir, size);
 
-  const samples = [];
-  for (let i = 0; i < ITERATIONS; i++) {
-    const t0 = performance.now();
-    await handleHookEvent(
-      {
-        event: "UserPromptSubmit",
-        sessionId: "bench",
-        cwd: tmp,
-        prompt: `check BE-0004 retry timeout cache validation iteration ${i}`,
-        raw: {},
-      },
-      cfg,
-    );
-    samples.push(performance.now() - t0);
-  }
-  samples.sort((a, b) => a - b);
-  console.log(
-    JSON.stringify(
-      {
-        entries: TOTAL_ENTRIES,
-        iterations: ITERATIONS,
-        coldCompileMs,
+    const tCompile = performance.now();
+    compileGraph({ sourcesDir, indexDir });
+    const coldCompileMs = Number((performance.now() - tCompile).toFixed(2));
+    const indexBytes = dirSizeBytes(indexDir);
+
+    const cfg = makeCfg(tmp, sourcesDir, indexDir, stateDir);
+
+    const activePrompt =
+      size === 24
+        ? "Connection pool exhausted and random tenant sees wrong timezone"
+        : "check BA-0005 retry timeout cache validation bucket-5";
+    const noMatchPrompt = "Suggest a vegetarian pasta recipe with garlic and spinach";
+    const longMixedPrompt =
+      "Refactor README intro paragraph, then inspect slow report query with duplicate rows on pagination, " +
+      "check retry backoff and auth fail-closed behavior, adjust footer shade slightly, verify timezone bucket-3, " +
+      "and avoid unrelated mobile layout changes across legacy documentation files. ".repeat(3);
+
+    // Warm-up
+    for (let i = 0; i < WARMUP_ITERS; i++) {
+      await handleHookEvent({ event: "UserPromptSubmit", sessionId: "warmup", cwd: tmp, prompt: activePrompt, raw: {} }, cfg);
+    }
+
+    const measure = async (prompt) => {
+      const samples = [];
+      let deadlineFailures = 0;
+      for (let i = 0; i < WARM_ITERS; i++) {
+        const t0 = performance.now();
+        await handleHookEvent({ event: "UserPromptSubmit", sessionId: "bench", cwd: tmp, prompt, raw: {} }, cfg);
+        const dt = performance.now() - t0;
+        if (dt > cfg.hooks.timeoutMs) deadlineFailures++;
+        samples.push(dt);
+      }
+      samples.sort((a, b) => a - b);
+      return {
         p50Ms: percentile(samples, 50),
         p95Ms: percentile(samples, 95),
+        p99Ms: percentile(samples, 99),
         maxMs: percentile(samples, 100),
-      },
-      null,
-      2,
-    ),
-  );
-} finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
+        deadlineFailures,
+      };
+    };
+
+    const warmActive = await measure(activePrompt);
+    const warmNoMatch = await measure(noMatchPrompt);
+    const warmLongMixed = await measure(longMixedPrompt);
+
+    // Concurrent burst (4 simultaneous hook calls)
+    const tConc = performance.now();
+    await Promise.all(
+      [activePrompt, noMatchPrompt, longMixedPrompt, activePrompt].map((p, idx) =>
+        handleHookEvent({ event: "UserPromptSubmit", sessionId: `conc-${idx}`, cwd: tmp, prompt: p, raw: {} }, cfg),
+      ),
+    );
+    const concurrent4Ms = Number((performance.now() - tConc).toFixed(2));
+
+    // Cold subprocess startup (1 sample per size for speed)
+    const tSub = performance.now();
+    spawnSync(process.execPath, [binPath, "match", "--project-root", tmp, activePrompt], {
+      cwd: frameworkDir,
+      timeout: 15000,
+      stdio: "ignore",
+    });
+    const coldSubprocessMs = Number((performance.now() - tSub).toFixed(2));
+
+    const rssMb = Number((process.memoryUsage().rss / (1024 * 1024)).toFixed(2));
+
+    return {
+      size,
+      corpusKind: size === 24 ? "real-seed-corpus" : "synthetic",
+      coldCompileMs,
+      indexBytes,
+      coldSubprocessMs,
+      concurrent4Ms,
+      peakRssMb: rssMb,
+      warmActive,
+      warmNoMatch,
+      warmLongMixed,
+    };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+const sizesArg = parseArg("--sizes=");
+const sizes = sizesArg ? sizesArg.split(",").map((s) => Number(s.trim())).filter((n) => n > 0) : [24, 100, 500, 2000];
+const outArg = parseArg("--out=");
+const compareArg = parseArg("--compare=");
+
+const results = [];
+for (const s of sizes) {
+  results.push(await benchSize(s));
+}
+
+const report = {
+  generatedAt: new Date().toISOString(),
+  environment: {
+    platform: os.platform(),
+    release: os.release(),
+    arch: os.arch(),
+    cpuModel: os.cpus()[0]?.model ?? "unknown",
+    cpuCores: os.cpus().length,
+    nodeVersion: process.version,
+    warmupIters: WARMUP_ITERS,
+    warmIters: WARM_ITERS,
+  },
+  results,
+};
+
+console.log(JSON.stringify(report, null, 2));
+
+if (outArg) {
+  const absOut = path.isAbsolute(outArg) ? outArg : path.join(frameworkDir, outArg);
+  fs.mkdirSync(path.dirname(absOut), { recursive: true });
+  fs.writeFileSync(absOut, JSON.stringify(report, null, 2) + "\n", "utf8");
+}
+
+if (compareArg) {
+  const absCmp = path.isAbsolute(compareArg) ? compareArg : path.join(frameworkDir, compareArg);
+  const base = JSON.parse(fs.readFileSync(absCmp, "utf8"));
+  const baseBySize = new Map(base.results.map((r) => [r.size, r]));
+  const regressions = [];
+  for (const r of results) {
+    const b = baseBySize.get(r.size);
+    if (!b) continue;
+    // Flag > 25% p95 regression (with min 10ms slack)
+    if (r.warmActive.p95Ms > Math.max(b.warmActive.p95Ms * 1.25, b.warmActive.p95Ms + 10)) {
+      regressions.push(`size=${r.size} warmActive p95 ${b.warmActive.p95Ms}ms -> ${r.warmActive.p95Ms}ms`);
+    }
+    if (r.peakRssMb > Math.max(b.peakRssMb * 1.25, b.peakRssMb + 30)) {
+      regressions.push(`size=${r.size} peakRssMb ${b.peakRssMb} -> ${r.peakRssMb}`);
+    }
+  }
+  if (regressions.length > 0) {
+    console.error("[-] PERF REGRESSIONS DETECTED:");
+    for (const msg of regressions) console.error(`  - ${msg}`);
+    process.exit(1);
+  }
+  console.log("[+] Latency comparison within budget.");
 }

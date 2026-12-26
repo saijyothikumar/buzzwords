@@ -1,6 +1,6 @@
 # Buzzwords
 
-![version](https://img.shields.io/badge/version-v0.4.0-blue)
+![version](https://img.shields.io/badge/version-v0.5.0-blue)
 ![spec](https://img.shields.io/badge/spec-v1.1-lightgrey)
 ![agent-plugins](https://img.shields.io/badge/Agent_Plugins-1.1.0-brightgreen)
 ![node](https://img.shields.io/badge/node-%3E%3D22.12-339933)
@@ -8,7 +8,7 @@
 Portable engineering buzzword engine and specification for AI coding agents — cherry-picking concise, budgeted micro-checklists from categorized knowledge instead of bloated prompt skills.
 
 > [!NOTE]
-> Version `v0.4.0` ships self-contained packages for **Agent Plugins `1.1.0` & Claude Code** ([plugin/](plugin/buzzwords.config.yaml)) and **Antigravity IDE** ([plugin-antigravity/](plugin-antigravity/buzzwords.config.yaml)). Shipped `sources/` remain intentionally empty until domains are promoted (or supplied via a project overlay at `.buzzwords/sources/`); a reviewed 24-entry Angular/API/DB/Security/Reporting seed corpus is staged in `framework/tests/fixtures/eval/seed-corpus/`.
+> Version `v0.5.0` ships self-contained packages for **Agent Plugins `1.1.0` & Claude Code** ([plugin/](plugin/buzzwords.config.yaml)) and **Antigravity IDE** ([plugin-antigravity/](plugin-antigravity/buzzwords.config.yaml)). Shipped `sources/` remain intentionally empty (knowledge packs are kept decoupled and opt-in; a reviewed 24-entry seed corpus and 100-node eval fixture live under `framework/tests/fixtures/eval/`).
 
 ## Key Features
 
@@ -52,10 +52,10 @@ node plugin/bin/buzzwords.mjs eval framework/tests/fixtures/eval/retrieval-eval.
 
 | Path | Role |
 |---|---|
-| [plugin/](plugin/buzzwords.config.yaml) | Self-contained Agent Plugins `1.1.0` & Claude Code plugin (`v0.4.0`): manifests, `bin/buzzwords.mjs`, config, `skills/buzzwords/SKILL.md`, and `sources/`. |
-| [plugin-antigravity/](plugin-antigravity/buzzwords.config.yaml) | Self-contained native Antigravity IDE plugin (`v0.4.0`): `plugin.json`, named-hook `hooks.json`, synced bundle/config/skill/sources. |
+| [plugin/](plugin/buzzwords.config.yaml) | Self-contained Agent Plugins `1.1.0` & Claude Code plugin (`v0.5.0`): manifests, `bin/buzzwords.mjs`, config, `skills/buzzwords/SKILL.md`, and `sources/`. |
+| [plugin-antigravity/](plugin-antigravity/buzzwords.config.yaml) | Self-contained native Antigravity IDE plugin (`v0.5.0`): `plugin.json`, named-hook `hooks.json`, synced bundle/config/skill/sources. |
 | `.claude-plugin/marketplace.json` | Generated Claude Code marketplace descriptor pointing at `./plugin`. |
 | [framework/](framework/README.md) | Development TypeScript engine, generators, offline checks, synthetic fixtures, staged 24-entry seed corpus, eval baselines, and Vitest suite. |
 | [spec/](spec/FOUNDATION.md) | Normalized Foundation Spec (`v1.1`, `§0`–`§20`), progressive-disclosure `chunks/`, `yaml/` templates/schemas, and `txt/` references. |
-| [CHANGELOG.md](CHANGELOG.md) | Release history through `v0.4.0`. |
+| [CHANGELOG.md](CHANGELOG.md) | Release history through `v0.5.0`. |
 | [LICENSE](LICENSE) | MIT license (`Copyright (c) 2026 Sai Jyothi Kumar`). |

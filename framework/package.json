@@ -1,6 +1,6 @@
 {
   "name": "buzzwords-engine",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Portable Agent Plugins 1.1, Claude Code, and Antigravity IDE hook engine, heterogeneous parser pipeline, compiled graph index, and budgeted micro-checklist selector.",
   "type": "module",
   "private": true,
