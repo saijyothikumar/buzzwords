@@ -19,3 +19,5 @@ Thumbs.db
 # Editor / agent / scratch artifacts
 .serena/
 scratch/
+HANDOFF.md
+HANDOFF.auto.md

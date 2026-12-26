@@ -1,5 +1,10 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { runHook } from "../../src/hosts/run-hook.js";
 import { encodeHookResult, hostDataDir, parseHookInput } from "../../src/hosts/wire.js";
+import { BuzzwordsConfigSchema, type ResolvedBuzzwordsConfig } from "../../src/schemas/config.js";
 
 describe("hosts wire layer", () => {
   it.each(["claude-code", "agent-plugins-1.1"] as const)(
@@ -62,5 +67,50 @@ describe("hosts wire layer", () => {
     expect(hostDataDir("agent-plugins-1.1", { CLAUDE_PLUGIN_DATA: "/cc" })).toBeUndefined();
     expect(hostDataDir("claude-code", { CLAUDE_PLUGIN_DATA: "/cc" })).toBe("/cc");
     expect(hostDataDir("agent-plugins-1.1", { PLUGIN_DATA: "/ap" })).toBe("/ap");
+  });
+
+  it("tracks hasSessionId and avoids colliding on a shared unknown Stop marker", async () => {
+    expect(parseHookInput("Stop", {}).hasSessionId).toBe(false);
+    expect(parseHookInput("Stop", { session_id: "   " }).hasSessionId).toBe(false);
+    expect(parseHookInput("Stop", { session_id: "sess-1" }).hasSessionId).toBe(true);
+    expect(parseHookInput("Stop", {}, "antigravity").hasSessionId).toBe(false);
+    expect(parseHookInput("Stop", { conversationId: "conv-1" }, "antigravity").hasSessionId).toBe(true);
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bw-stop-nosid-"));
+    try {
+      const dataDir = path.join(tmp, "data");
+      const proj = path.join(tmp, "proj");
+      fs.mkdirSync(path.join(proj, ".git"), { recursive: true });
+      fs.mkdirSync(path.join(tmp, "sources"), { recursive: true });
+      const cfg: ResolvedBuzzwordsConfig = {
+        ...BuzzwordsConfigSchema.parse({
+          configVersion: 1,
+          review: { autoTriggerHarvester: true, autoTriggerReviewerAgent: false, approvalMode: "mandatory", generalizabilityCheck: true, maxCandidatesPerSession: 5 },
+          telemetry: { enabled: false },
+        }),
+        configPath: path.join(tmp, "buzzwords.config.yaml"),
+        baseDir: tmp,
+        resolvedPaths: {
+          sourcesDir: path.join(tmp, "sources"),
+          indexDir: path.join(tmp, "index"),
+          stateDir: path.join(tmp, "state"),
+          parkingDir: path.join(tmp, "state", "parking"),
+          telemetryFile: path.join(tmp, "state", "telemetry.jsonl"),
+        },
+      };
+      const out = await runHook("agent-plugins-1.1", "Stop", JSON.stringify({ cwd: proj }), cfg, { PLUGIN_DATA: dataDir });
+      expect(out).toBe("");
+      const onceDir = path.join(dataDir, "projects");
+      const walk = (dir: string): string[] =>
+        fs.existsSync(dir)
+          ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+              const p = path.join(dir, e.name);
+              return e.isDirectory() ? walk(p) : [p];
+            })
+          : [];
+      expect(walk(onceDir).filter((p) => p.includes(`${path.sep}once${path.sep}`))).toEqual([]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

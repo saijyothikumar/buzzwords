@@ -35,3 +35,6 @@ jobs:
       - run: npm run check:hosts
       - run: npm run check:install
       - run: npm run check:drift
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm audit --audit-level=high
+        continue-on-error: true

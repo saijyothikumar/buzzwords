@@ -29831,6 +29831,64 @@ function writeRegistryAtomic(paths, active, lock) {
     throw err;
   }
 }
+var REGISTRY_LOCK_STALE_MS = 6e4;
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+}
+function tryRecoverStaleLock(lockFile) {
+  try {
+    const stat = fs4.lstatSync(lockFile);
+    if (stat.isSymbolicLink()) return false;
+    const ageMs = Date.now() - stat.mtimeMs;
+    if (ageMs > REGISTRY_LOCK_STALE_MS) {
+      fs4.unlinkSync(lockFile);
+      return true;
+    }
+    const raw = JSON.parse(fs4.readFileSync(lockFile, "utf8"));
+    if (typeof raw.pid === "number" && !isProcessAlive(raw.pid)) {
+      fs4.unlinkSync(lockFile);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+function withRegistryLock(packsRootDir, fn) {
+  fs4.mkdirSync(packsRootDir, { recursive: true });
+  const lockFile = path7.join(packsRootDir, ".registry.lock");
+  assertNotSymlinkIfPresent(lockFile, "pack registry lock");
+  const payload = JSON.stringify({ pid: process.pid, createdAt: Date.now() });
+  let acquired = false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fs4.writeFileSync(lockFile, payload, { encoding: "utf8", flag: "wx" });
+      acquired = true;
+      break;
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+      if (attempt === 0 && tryRecoverStaleLock(lockFile)) continue;
+      throw new Error(`Pack registry is locked by another operation (${lockFile})`);
+    }
+  }
+  if (!acquired) {
+    throw new Error(`Pack registry is locked by another operation (${lockFile})`);
+  }
+  try {
+    return fn();
+  } finally {
+    try {
+      fs4.unlinkSync(lockFile);
+    } catch {
+    }
+  }
+}
 function resolveActivePackDirs(globalPacksRoot, projectPacksRoot) {
   const byId = /* @__PURE__ */ new Map();
   const loadScope = (rootDir) => {
@@ -29839,8 +29897,16 @@ function resolveActivePackDirs(globalPacksRoot, projectPacksRoot) {
     let active;
     try {
       active = readActivePacks(rootDir);
-    } catch {
-      devLog("warn", "packs.manager", "resolveActive", `Corrupt active.json skipped`, { code: "CORRUPT_ACTIVE_JSON" });
+    } catch (err) {
+      const code = err?.code;
+      const isPerm = code === "EACCES" || code === "EPERM";
+      devLog(
+        "warn",
+        "packs.manager",
+        "resolveActive",
+        isPerm ? "active.json unreadable due to permissions" : "Corrupt active.json skipped",
+        { code: isPerm ? "ACTIVE_JSON_UNREADABLE" : "CORRUPT_ACTIVE_JSON" }
+      );
       return;
     }
     for (const [packId, ver] of Object.entries(active).sort(([a], [b]) => a.localeCompare(b))) {
@@ -29936,89 +30002,102 @@ async function installPack(opts) {
   expand(opts.packId);
   const paths = getPackPaths(opts.packsRootDir);
   const installed = [];
-  for (const id of expanded) {
-    const entry = catalogById.get(id);
-    const targetVer = id === opts.packId && opts.version ? opts.version : entry.version;
-    const effectiveSha = opts.commitSha ?? entry.commitSha ?? "0".repeat(40);
-    if (!opts.fromLocalDir && !SHA40_RE.test(effectiveSha)) {
-      throw new Error(`Pack "${id}" lacks a valid 40-char commit SHA`);
-    }
-    const manifestRel = id === opts.packId && opts.version && opts.version !== entry.version ? `packs/${id}/v${targetVer}/pack.manifest.json` : entry.manifestPath ?? `packs/${id}/v${targetVer}/pack.manifest.json`;
-    if (!isSafeManifestRelPath(manifestRel)) {
-      throw new Error(`Unsafe manifestPath in catalog for "${id}": "${manifestRel}"`);
-    }
-    const manifestBuf = await readResourceBytes(manifestRel, {
-      fromLocalDir: opts.fromLocalDir,
-      repo,
-      commitSha: opts.fromLocalDir ? void 0 : effectiveSha,
-      maxBytes: 512e3,
-      extraAllowedHosts: opts.extraAllowedHosts,
-      fetchImpl: opts.fetchImpl,
-      authToken: opts.authToken
-    });
-    const manifestSha256 = sha256Hex(manifestBuf);
-    const manifest = PackManifestSchema.parse(JSON.parse(manifestBuf.toString("utf8")));
-    if (manifest.engineSchemaVersion !== GRAPH_SCHEMA_VERSION) {
-      throw new Error(
-        `Pack "${id}@${manifest.version}" expects graphSchemaVersion ${manifest.engineSchemaVersion}, engine has ${GRAPH_SCHEMA_VERSION}`
-      );
-    }
-    if (compareSemver(ENGINE_VERSION, manifest.minEngineVersion) < 0) {
-      throw new Error(
-        `Pack "${id}@${manifest.version}" requires engine >= ${manifest.minEngineVersion} (current: ${ENGINE_VERSION})`
-      );
-    }
-    if (manifest.id !== id) {
-      throw new Error(`Pack manifest id mismatch: expected "${id}", got "${manifest.id}"`);
-    }
-    if (manifest.version !== targetVer) {
-      throw new Error(`Pack manifest version mismatch for "${id}": expected "${targetVer}", got "${manifest.version}"`);
-    }
-    const packRelDir = path7.posix.dirname(manifestRel);
-    const bundleRel = `${packRelDir}/${manifest.bundleFile}`;
-    const bundleBuf = await readResourceBytes(bundleRel, {
-      fromLocalDir: opts.fromLocalDir,
-      repo,
-      commitSha: opts.fromLocalDir ? void 0 : effectiveSha,
-      maxBytes: manifest.bundleBytes,
-      extraAllowedHosts: opts.extraAllowedHosts,
-      fetchImpl: opts.fetchImpl,
-      authToken: opts.authToken
-    });
-    if (bundleBuf.byteLength !== manifest.bundleBytes) {
-      throw new Error(`Bundle byte size mismatch for "${id}": expected ${manifest.bundleBytes}, got ${bundleBuf.byteLength}`);
-    }
-    verifySha256(bundleBuf, manifest.bundleSha256, `${id}@${manifest.version} bundle.json`);
-    const bundle = PackBundleSchema.parse(JSON.parse(bundleBuf.toString("utf8")));
-    if (bundle.packId !== id || bundle.version !== manifest.version) {
-      throw new Error(`Bundle header mismatch for "${id}@${manifest.version}"`);
-    }
-    const fileHashes = {};
-    for (const f of bundle.files) {
-      verifySha256(f.content, f.sha256, `${id}:${f.relPath}`);
-      resolveSafePackPath(paths.stagingDir, f.relPath);
-      fileHashes[f.relPath] = f.sha256.toLowerCase();
-    }
-    const lockEntry = {
-      id,
-      version: manifest.version,
-      repo: catalog.repo,
-      commitSha: effectiveSha,
-      manifestSha256,
-      bundleSha256: manifest.bundleSha256,
-      license: manifest.license,
-      installedAt: (/* @__PURE__ */ new Date()).toISOString(),
-      fileHashes
-    };
-    if (opts.dryRun) {
-      installed.push(lockEntry);
-      continue;
-    }
-    const stageDir = path7.join(paths.stagingDir, `${id}-${process.pid}-${Date.now()}`);
-    const stageContentDir = path7.join(stageDir, "content");
-    const stageMetaDir = path7.join(stageDir, "meta");
-    const stageIdx = path7.join(paths.stagingDir, `${id}-idx-${process.pid}-${Date.now()}`);
-    try {
+  const staged = [];
+  try {
+    for (const id of expanded) {
+      const entry = catalogById.get(id);
+      const targetVer = id === opts.packId && opts.version ? opts.version : entry.version;
+      const effectiveSha = opts.commitSha ?? entry.commitSha ?? "0".repeat(40);
+      if (!opts.fromLocalDir && !SHA40_RE.test(effectiveSha)) {
+        throw new Error(`Pack "${id}" lacks a valid 40-char commit SHA`);
+      }
+      const manifestRel = id === opts.packId && opts.version && opts.version !== entry.version ? `packs/${id}/v${targetVer}/pack.manifest.json` : entry.manifestPath ?? `packs/${id}/v${targetVer}/pack.manifest.json`;
+      if (!isSafeManifestRelPath(manifestRel)) {
+        throw new Error(`Unsafe manifestPath in catalog for "${id}": "${manifestRel}"`);
+      }
+      const manifestBuf = await readResourceBytes(manifestRel, {
+        fromLocalDir: opts.fromLocalDir,
+        repo,
+        commitSha: opts.fromLocalDir ? void 0 : effectiveSha,
+        maxBytes: 512e3,
+        extraAllowedHosts: opts.extraAllowedHosts,
+        fetchImpl: opts.fetchImpl,
+        authToken: opts.authToken
+      });
+      const manifestSha256 = sha256Hex(manifestBuf);
+      const manifest = PackManifestSchema.parse(JSON.parse(manifestBuf.toString("utf8")));
+      if (manifest.engineSchemaVersion !== GRAPH_SCHEMA_VERSION) {
+        throw new Error(
+          `Pack "${id}@${manifest.version}" expects graphSchemaVersion ${manifest.engineSchemaVersion}, engine has ${GRAPH_SCHEMA_VERSION}`
+        );
+      }
+      if (compareSemver(ENGINE_VERSION, manifest.minEngineVersion) < 0) {
+        throw new Error(
+          `Pack "${id}@${manifest.version}" requires engine >= ${manifest.minEngineVersion} (current: ${ENGINE_VERSION})`
+        );
+      }
+      if (manifest.id !== id) {
+        throw new Error(`Pack manifest id mismatch: expected "${id}", got "${manifest.id}"`);
+      }
+      if (manifest.version !== targetVer) {
+        throw new Error(`Pack manifest version mismatch for "${id}": expected "${targetVer}", got "${manifest.version}"`);
+      }
+      const packRelDir = path7.posix.dirname(manifestRel);
+      const bundleRel = `${packRelDir}/${manifest.bundleFile}`;
+      const bundleBuf = await readResourceBytes(bundleRel, {
+        fromLocalDir: opts.fromLocalDir,
+        repo,
+        commitSha: opts.fromLocalDir ? void 0 : effectiveSha,
+        maxBytes: manifest.bundleBytes,
+        extraAllowedHosts: opts.extraAllowedHosts,
+        fetchImpl: opts.fetchImpl,
+        authToken: opts.authToken
+      });
+      if (bundleBuf.byteLength !== manifest.bundleBytes) {
+        throw new Error(`Bundle byte size mismatch for "${id}": expected ${manifest.bundleBytes}, got ${bundleBuf.byteLength}`);
+      }
+      verifySha256(bundleBuf, manifest.bundleSha256, `${id}@${manifest.version} bundle.json`);
+      const bundle = PackBundleSchema.parse(JSON.parse(bundleBuf.toString("utf8")));
+      if (bundle.packId !== id || bundle.version !== manifest.version) {
+        throw new Error(`Bundle header mismatch for "${id}@${manifest.version}"`);
+      }
+      const fileHashes = {};
+      for (const f of bundle.files) {
+        verifySha256(f.content, f.sha256, `${id}:${f.relPath}`);
+        resolveSafePackPath(paths.stagingDir, f.relPath);
+        fileHashes[f.relPath] = f.sha256.toLowerCase();
+      }
+      const lockEntry = {
+        id,
+        version: manifest.version,
+        repo: catalog.repo,
+        commitSha: effectiveSha,
+        manifestSha256,
+        bundleSha256: manifest.bundleSha256,
+        license: manifest.license,
+        installedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        fileHashes
+      };
+      if (opts.dryRun) {
+        installed.push(lockEntry);
+        continue;
+      }
+      const stamp = `${process.pid}-${Date.now()}-${staged.length}`;
+      const stageDir = path7.join(paths.stagingDir, `${id}-${stamp}`);
+      const stageContentDir = path7.join(stageDir, "content");
+      const stageMetaDir = path7.join(stageDir, "meta");
+      const stageIdx = path7.join(paths.stagingDir, `${id}-idx-${stamp}`);
+      const finalDir = resolveContainedPackDir(paths.installedDir, id, manifest.version);
+      const item = {
+        id,
+        version: manifest.version,
+        lockEntry,
+        stageDir,
+        stageIdx,
+        finalDir,
+        fileCount: bundle.files.length
+      };
+      staged.push(item);
       fs4.mkdirSync(stageContentDir, { recursive: true });
       fs4.mkdirSync(stageMetaDir, { recursive: true });
       for (const f of bundle.files) {
@@ -30033,39 +30112,56 @@ async function installPack(opts) {
       if (errors.length > 0) {
         throw new Error(`Pack "${id}@${manifest.version}" failed compile validation: ${errors[0].message}`);
       }
-      const finalDir = resolveContainedPackDir(paths.installedDir, id, manifest.version);
-      fs4.mkdirSync(path7.dirname(finalDir), { recursive: true });
-      const backupDir = path7.join(paths.stagingDir, `${id}-bak-${process.pid}-${Date.now()}`);
-      let movedOld = false;
-      if (fs4.existsSync(finalDir)) {
-        fs4.renameSync(finalDir, backupDir);
-        movedOld = true;
-      }
-      try {
-        fs4.renameSync(stageDir, finalDir);
+    }
+    if (!opts.dryRun && staged.length > 0) {
+      withRegistryLock(opts.packsRootDir, () => {
         const active = readActivePacks(opts.packsRootDir);
         const lock = readPacksLock(opts.packsRootDir);
-        const prev = active[id];
-        if (prev && prev !== manifest.version) {
-          lockEntry.previousVersion = prev;
-        } else if (lock.packs[id]?.previousVersion && lock.packs[id].previousVersion !== manifest.version) {
-          lockEntry.previousVersion = lock.packs[id].previousVersion;
+        const swapped = [];
+        try {
+          for (let i = 0; i < staged.length; i++) {
+            const item = staged[i];
+            fs4.mkdirSync(path7.dirname(item.finalDir), { recursive: true });
+            const backupDir = path7.join(paths.stagingDir, `${item.id}-bak-${process.pid}-${Date.now()}-${i}`);
+            let movedOld = false;
+            if (fs4.existsSync(item.finalDir)) {
+              fs4.renameSync(item.finalDir, backupDir);
+              movedOld = true;
+            }
+            swapped.push({ finalDir: item.finalDir, backupDir, movedOld });
+            fs4.renameSync(item.stageDir, item.finalDir);
+            const prev = active[item.id];
+            if (prev && prev !== item.version) {
+              item.lockEntry.previousVersion = prev;
+            } else if (lock.packs[item.id]?.previousVersion && lock.packs[item.id].previousVersion !== item.version) {
+              item.lockEntry.previousVersion = lock.packs[item.id].previousVersion;
+            }
+            active[item.id] = item.version;
+            lock.packs[item.id] = item.lockEntry;
+          }
+          writeRegistryAtomic(paths, active, lock);
+        } catch (err) {
+          for (let i = swapped.length - 1; i >= 0; i--) {
+            const s = swapped[i];
+            if (fs4.existsSync(s.finalDir)) fs4.rmSync(s.finalDir, { recursive: true, force: true });
+            if (s.movedOld && fs4.existsSync(s.backupDir)) fs4.renameSync(s.backupDir, s.finalDir);
+          }
+          throw err;
+        } finally {
+          for (const s of swapped) {
+            if (s.movedOld && fs4.existsSync(s.backupDir)) fs4.rmSync(s.backupDir, { recursive: true, force: true });
+          }
         }
-        active[id] = manifest.version;
-        lock.packs[id] = lockEntry;
-        writeRegistryAtomic(paths, active, lock);
-      } catch (err) {
-        if (fs4.existsSync(finalDir)) fs4.rmSync(finalDir, { recursive: true, force: true });
-        if (movedOld && fs4.existsSync(backupDir)) fs4.renameSync(backupDir, finalDir);
-        throw err;
-      } finally {
-        if (movedOld && fs4.existsSync(backupDir)) fs4.rmSync(backupDir, { recursive: true, force: true });
-      }
-      devLog("info", "packs.manager", "install", `Installed pack`, { ctx: { id, version: manifest.version, files: bundle.files.length } });
-      installed.push(lockEntry);
-    } finally {
-      if (fs4.existsSync(stageDir)) fs4.rmSync(stageDir, { recursive: true, force: true });
-      if (fs4.existsSync(stageIdx)) fs4.rmSync(stageIdx, { recursive: true, force: true });
+        for (const item of staged) {
+          devLog("info", "packs.manager", "install", `Installed pack`, { ctx: { id: item.id, version: item.version, files: item.fileCount } });
+          installed.push(item.lockEntry);
+        }
+      });
+    }
+  } finally {
+    for (const item of staged) {
+      if (fs4.existsSync(item.stageDir)) fs4.rmSync(item.stageDir, { recursive: true, force: true });
+      if (fs4.existsSync(item.stageIdx)) fs4.rmSync(item.stageIdx, { recursive: true, force: true });
     }
   }
   return { installed, dryRun: Boolean(opts.dryRun) };
@@ -30108,53 +30204,57 @@ function verifyPackDirIntegrity(dir, locked) {
 }
 function rollbackPack(packsRootDir, packId) {
   assertValidPackId(packId);
-  const paths = getPackPaths(packsRootDir);
-  const lock = readPacksLock(packsRootDir);
-  const active = readActivePacks(packsRootDir);
-  const entry = lock.packs[packId];
-  if (!entry?.previousVersion) {
-    throw new Error(`No previous version recorded for pack "${packId}"`);
-  }
-  const prevVersion = entry.previousVersion;
-  const prevDir = resolveContainedPackDir(paths.installedDir, packId, prevVersion);
-  if (!fs4.existsSync(prevDir)) {
-    throw new Error(`Previous version directory missing for "${packId}@${prevVersion}"`);
-  }
-  const prevSnapshotPath = path7.join(prevDir, "meta", "version.lock.json");
-  if (!assertNotSymlinkIfPresent(prevSnapshotPath, "meta/version.lock.json") || !fs4.existsSync(prevSnapshotPath)) {
-    throw new Error(`Missing metadata snapshot (meta/version.lock.json) for "${packId}@${prevVersion}"`);
-  }
-  const parsed = PackLockEntrySchema.parse(JSON.parse(fs4.readFileSync(prevSnapshotPath, "utf8")));
-  if (parsed.id !== packId || parsed.version !== prevVersion) {
-    throw new Error(`Metadata snapshot mismatch for "${packId}@${prevVersion}"`);
-  }
-  const verifyErr = verifyPackDirIntegrity(prevDir, parsed);
-  if (verifyErr) {
-    throw new Error(`Cannot rollback "${packId}" to "${prevVersion}": ${verifyErr}`);
-  }
-  const current = active[packId];
-  active[packId] = prevVersion;
-  lock.packs[packId] = { ...parsed, version: prevVersion, previousVersion: current };
-  writeRegistryAtomic(paths, active, lock);
-  devLog("info", "packs.manager", "rollback", `Rolled back pack`, { ctx: { packId, from: current, to: prevVersion } });
-  return { id: packId, restoredVersion: prevVersion };
+  return withRegistryLock(packsRootDir, () => {
+    const paths = getPackPaths(packsRootDir);
+    const lock = readPacksLock(packsRootDir);
+    const active = readActivePacks(packsRootDir);
+    const entry = lock.packs[packId];
+    if (!entry?.previousVersion) {
+      throw new Error(`No previous version recorded for pack "${packId}"`);
+    }
+    const prevVersion = entry.previousVersion;
+    const prevDir = resolveContainedPackDir(paths.installedDir, packId, prevVersion);
+    if (!fs4.existsSync(prevDir)) {
+      throw new Error(`Previous version directory missing for "${packId}@${prevVersion}"`);
+    }
+    const prevSnapshotPath = path7.join(prevDir, "meta", "version.lock.json");
+    if (!assertNotSymlinkIfPresent(prevSnapshotPath, "meta/version.lock.json") || !fs4.existsSync(prevSnapshotPath)) {
+      throw new Error(`Missing metadata snapshot (meta/version.lock.json) for "${packId}@${prevVersion}"`);
+    }
+    const parsed = PackLockEntrySchema.parse(JSON.parse(fs4.readFileSync(prevSnapshotPath, "utf8")));
+    if (parsed.id !== packId || parsed.version !== prevVersion) {
+      throw new Error(`Metadata snapshot mismatch for "${packId}@${prevVersion}"`);
+    }
+    const verifyErr = verifyPackDirIntegrity(prevDir, parsed);
+    if (verifyErr) {
+      throw new Error(`Cannot rollback "${packId}" to "${prevVersion}": ${verifyErr}`);
+    }
+    const current = active[packId];
+    active[packId] = prevVersion;
+    lock.packs[packId] = { ...parsed, version: prevVersion, previousVersion: current };
+    writeRegistryAtomic(paths, active, lock);
+    devLog("info", "packs.manager", "rollback", `Rolled back pack`, { ctx: { packId, from: current, to: prevVersion } });
+    return { id: packId, restoredVersion: prevVersion };
+  });
 }
 function removePack(packsRootDir, packId) {
   assertValidPackId(packId);
-  const paths = getPackPaths(packsRootDir);
-  const pkgRoot = resolveContainedPackDir(paths.installedDir, packId);
-  const active = readActivePacks(packsRootDir);
-  const lock = readPacksLock(packsRootDir);
-  const had = Boolean(active[packId] || lock.packs[packId] || fs4.existsSync(pkgRoot));
-  if (!had) return { id: packId, removed: false };
-  delete active[packId];
-  delete lock.packs[packId];
-  writeRegistryAtomic(paths, active, lock);
-  if (fs4.existsSync(pkgRoot)) {
-    fs4.rmSync(pkgRoot, { recursive: true, force: true });
-  }
-  devLog("info", "packs.manager", "remove", `Removed pack`, { ctx: { packId, removed: had } });
-  return { id: packId, removed: had };
+  return withRegistryLock(packsRootDir, () => {
+    const paths = getPackPaths(packsRootDir);
+    const pkgRoot = resolveContainedPackDir(paths.installedDir, packId);
+    const active = readActivePacks(packsRootDir);
+    const lock = readPacksLock(packsRootDir);
+    const had = Boolean(active[packId] || lock.packs[packId] || fs4.existsSync(pkgRoot));
+    if (!had) return { id: packId, removed: false };
+    delete active[packId];
+    delete lock.packs[packId];
+    writeRegistryAtomic(paths, active, lock);
+    if (fs4.existsSync(pkgRoot)) {
+      fs4.rmSync(pkgRoot, { recursive: true, force: true });
+    }
+    devLog("info", "packs.manager", "remove", `Removed pack`, { ctx: { packId, removed: had } });
+    return { id: packId, removed: had };
+  });
 }
 function verifyInstalledPacks(packsRootDir) {
   const paths = getPackPaths(packsRootDir);
@@ -32814,13 +32914,15 @@ function parseHookInput(event, raw, host) {
     const workspaceRoot = wsPaths[0];
     const hasExplicitCwd2 = typeof obj.cwd === "string" && obj.cwd.trim().length > 0;
     const cwd2 = hasExplicitCwd2 ? obj.cwd : workspaceRoot ?? process.cwd();
-    const sessionId2 = typeof obj.conversationId === "string" && obj.conversationId.trim() ? obj.conversationId : "unknown";
+    const hasSessionId2 = typeof obj.conversationId === "string" && obj.conversationId.trim().length > 0;
+    const sessionId2 = hasSessionId2 ? obj.conversationId.trim() : "unknown";
     const prompt2 = typeof obj.lastUserInput === "string" ? obj.lastUserInput : "";
     const invocationNum = typeof obj.invocationNum === "number" ? obj.invocationNum : void 0;
     const continuationActive2 = obj.continuationActive === true;
     return {
       event,
       sessionId: sessionId2,
+      hasSessionId: hasSessionId2,
       cwd: cwd2,
       hasExplicitCwd: hasExplicitCwd2 || Boolean(workspaceRoot),
       workspaceRoot,
@@ -32829,7 +32931,8 @@ function parseHookInput(event, raw, host) {
       continuationActive: continuationActive2
     };
   }
-  const sessionId = typeof obj.session_id === "string" && obj.session_id.trim() ? obj.session_id : "unknown";
+  const hasSessionId = typeof obj.session_id === "string" && obj.session_id.trim().length > 0;
+  const sessionId = hasSessionId ? obj.session_id.trim() : "unknown";
   const hasExplicitCwd = typeof obj.cwd === "string" && obj.cwd.trim().length > 0;
   const cwd = hasExplicitCwd ? obj.cwd : process.cwd();
   const prompt = typeof obj.prompt === "string" ? obj.prompt : "";
@@ -32837,6 +32940,7 @@ function parseHookInput(event, raw, host) {
   return {
     event,
     sessionId,
+    hasSessionId,
     cwd,
     hasExplicitCwd,
     prompt,
@@ -33001,6 +33105,9 @@ async function runHook(host, event, stdinText, config2, env = process.env) {
     if (!text) return "";
     let result;
     if (event === "Stop") {
+      if (!parsed.hasSessionId) {
+        return "";
+      }
       if (!claimOncePerSession(runtimeCfg.resolvedPaths.stateDir, "harvest", parsed.sessionId)) {
         return "";
       }
@@ -33171,6 +33278,24 @@ function parseArgs(argv) {
     flags
   };
 }
+function resolveCliConfig(baseConfig, opts) {
+  const env = opts.env ?? process.env;
+  const projectDir = opts.projectRootFlag ? path13.resolve(opts.projectRootFlag) : opts.projectDir ?? process.cwd();
+  const explicitProjectRoot = opts.projectRootFlag ? path13.resolve(opts.projectRootFlag) : void 0;
+  const explicitDataDir = env.BUZZWORDS_DATA?.trim() || env.PLUGIN_DATA?.trim() || env.CLAUDE_PLUGIN_DATA?.trim() || void 0;
+  const dataDir = explicitDataDir ?? (!opts.configPath && opts.isBundled ? resolveCliDataDir(env) : void 0);
+  return withRuntimePaths(baseConfig, {
+    ...dataDir ? { dataDir } : {},
+    projectDir,
+    explicitProjectRoot
+  });
+}
+function shouldEvalFail(report, opts) {
+  if (opts.command === "eval" && opts.runSemantic) {
+    return report.all.passed < report.all.total;
+  }
+  return report.all.passed < report.all.total - report.all.notRun;
+}
 async function main() {
   const argv = process.argv.slice(2);
   if (isHostHookInvocation(argv)) {
@@ -33183,15 +33308,7 @@ async function main() {
   const asJson = Boolean(flags.json);
   const baseConfig = loadConfig(configPath);
   const isBundled = path13.basename(fileURLToPath2(import.meta.url)) === "buzzwords.mjs";
-  const projectDir = projectRootFlag ? path13.resolve(projectRootFlag) : process.cwd();
-  const config2 = !configPath && (Boolean(process.env.BUZZWORDS_DATA?.trim()) || isBundled) || Boolean(configPath) && Boolean(process.env.BUZZWORDS_DATA?.trim()) ? withRuntimePaths(baseConfig, {
-    dataDir: resolveCliDataDir(),
-    projectDir,
-    explicitProjectRoot: projectRootFlag ? path13.resolve(projectRootFlag) : void 0
-  }) : projectRootFlag ? withRuntimePaths(baseConfig, {
-    projectDir,
-    explicitProjectRoot: path13.resolve(projectRootFlag)
-  }) : baseConfig;
+  const config2 = resolveCliConfig(baseConfig, { configPath, projectRootFlag, isBundled });
   try {
     await runCommand(command, positionals, flags, asJson, config2);
   } catch (err) {
@@ -33521,7 +33638,7 @@ async function runCommand(command, positionals, flags, asJson, config2) {
         }
       );
       console.log(JSON.stringify(report, null, 2));
-      if (command === "probe" && report.all.passed < report.all.total - report.all.notRun) {
+      if (shouldEvalFail(report, { command, runSemantic })) {
         process.exitCode = 1;
       }
       return;
@@ -33601,5 +33718,7 @@ if (isDirectRun) {
   });
 }
 export {
-  parseArgs
+  parseArgs,
+  resolveCliConfig,
+  shouldEvalFail
 };

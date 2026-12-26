@@ -66,6 +66,39 @@ export function parseArgs(argv: string[]): {
   };
 }
 
+export function resolveCliConfig(
+  baseConfig: ReturnType<typeof loadConfig>,
+  opts: {
+    configPath?: string;
+    projectRootFlag?: string;
+    isBundled: boolean;
+    projectDir?: string;
+    env?: NodeJS.ProcessEnv;
+  },
+): ReturnType<typeof loadConfig> {
+  const env = opts.env ?? process.env;
+  const projectDir = opts.projectRootFlag ? path.resolve(opts.projectRootFlag) : opts.projectDir ?? process.cwd();
+  const explicitProjectRoot = opts.projectRootFlag ? path.resolve(opts.projectRootFlag) : undefined;
+  const explicitDataDir =
+    env.BUZZWORDS_DATA?.trim() || env.PLUGIN_DATA?.trim() || env.CLAUDE_PLUGIN_DATA?.trim() || undefined;
+  const dataDir = explicitDataDir ?? (!opts.configPath && opts.isBundled ? resolveCliDataDir(env) : undefined);
+  return withRuntimePaths(baseConfig, {
+    ...(dataDir ? { dataDir } : {}),
+    projectDir,
+    explicitProjectRoot,
+  });
+}
+
+export function shouldEvalFail(
+  report: { all: { total: number; passed: number; notRun: number } },
+  opts: { command: string; runSemantic: boolean },
+): boolean {
+  if (opts.command === "eval" && opts.runSemantic) {
+    return report.all.passed < report.all.total;
+  }
+  return report.all.passed < report.all.total - report.all.notRun;
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (isHostHookInvocation(argv)) {
@@ -79,21 +112,7 @@ async function main(): Promise<void> {
   const asJson = Boolean(flags.json);
   const baseConfig = loadConfig(configPath);
   const isBundled = path.basename(fileURLToPath(import.meta.url)) === "buzzwords.mjs";
-  const projectDir = projectRootFlag ? path.resolve(projectRootFlag) : process.cwd();
-  const config =
-    (!configPath && (Boolean(process.env.BUZZWORDS_DATA?.trim()) || isBundled)) ||
-    (Boolean(configPath) && Boolean(process.env.BUZZWORDS_DATA?.trim()))
-      ? withRuntimePaths(baseConfig, {
-          dataDir: resolveCliDataDir(),
-          projectDir,
-          explicitProjectRoot: projectRootFlag ? path.resolve(projectRootFlag) : undefined,
-        })
-      : projectRootFlag
-        ? withRuntimePaths(baseConfig, {
-            projectDir,
-            explicitProjectRoot: path.resolve(projectRootFlag),
-          })
-        : baseConfig;
+  const config = resolveCliConfig(baseConfig, { configPath, projectRootFlag, isBundled });
 
   try {
     await runCommand(command, positionals, flags, asJson, config);
@@ -459,7 +478,7 @@ async function runCommand(
                 },
           );
       console.log(JSON.stringify(report, null, 2));
-      if (command === "probe" && report.all.passed < report.all.total - report.all.notRun) {
+      if (shouldEvalFail(report, { command, runSemantic })) {
         process.exitCode = 1;
       }
       return;

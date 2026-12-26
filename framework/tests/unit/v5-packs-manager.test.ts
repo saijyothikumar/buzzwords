@@ -343,4 +343,51 @@ describe("v0.5 pack manager, layering, rollback & freshnessTtlMs", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("serializes mutations with a registry lock, recovers stale locks, and rolls back failed meta-pack installs", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bw-pack-lock-"));
+    try {
+      const regDir = path.join(tmp, "registry");
+      const packsRoot = path.join(tmp, "packs");
+      fs.mkdirSync(packsRoot, { recursive: true });
+
+      // Active lock held by current PID blocks concurrent mutation
+      const lockFile = path.join(packsRoot, ".registry.lock");
+      fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, createdAt: Date.now() }), "utf8");
+      expect(() => removePack(packsRoot, "api")).toThrow(/lock/i);
+
+      // Stale lock (older than TTL) is automatically recovered
+      const old = new Date(Date.now() - 120_000);
+      fs.utimesSync(lockFile, old, old);
+      expect(removePack(packsRoot, "api")).toEqual({ id: "api", removed: false });
+      expect(fs.existsSync(lockFile)).toBe(false);
+
+      // Multi-pack meta-pack install rolls back first pack if second pack fails compile/SHA validation
+      writePackBundle(regDir, "good", "0.1.0", "Valid good rule");
+      writePackBundle(regDir, "bad", "0.1.0", "Will be tampered");
+      fs.writeFileSync(
+        path.join(regDir, "packs", "bad", "v0.1.0", "bundle.json"),
+        fs.readFileSync(path.join(regDir, "packs", "bad", "v0.1.0", "bundle.json"), "utf8").replace("Will be tampered", "Tampered content"),
+      );
+      fs.writeFileSync(
+        path.join(regDir, "catalog.json"),
+        JSON.stringify({
+          schemaVersion: "1.0.0",
+          repo: "SaiSurla/buzzwords-packs",
+          updatedAt: "2026-12-25T00:00:00Z",
+          packs: [
+            { id: "meta", version: "0.1.0", title: "Meta", description: "Meta", license: "MIT", entryCount: 0, includes: ["good", "bad"] },
+            { id: "good", version: "0.1.0", title: "Good", description: "Good", license: "MIT", entryCount: 1, manifestPath: "packs/good/v0.1.0/pack.manifest.json" },
+            { id: "bad", version: "0.1.0", title: "Bad", description: "Bad", license: "MIT", entryCount: 1, manifestPath: "packs/bad/v0.1.0/pack.manifest.json" },
+          ],
+        }),
+      );
+      await expect(installPack({ packsRootDir: packsRoot, packId: "meta", fromLocalDir: regDir })).rejects.toThrow(/SHA-256 mismatch/);
+      expect(resolveActivePackDirs(packsRoot)).toEqual([]);
+      expect(verifyInstalledPacks(packsRoot)).toEqual([]);
+      expect(fs.existsSync(lockFile)).toBe(false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

@@ -119,6 +119,9 @@ export async function runHook(
 
     let result: HostHookResult;
     if (event === "Stop") {
+      if (!parsed.hasSessionId) {
+        return "";
+      }
       if (!claimOncePerSession(runtimeCfg.resolvedPaths.stateDir, "harvest", parsed.sessionId)) {
         return "";
       }

@@ -44,11 +44,14 @@ for (const file of files) {
       if (/\beval\s*\(/.test(line) || /\bnew\s+Function\s*\(/.test(line)) {
         findings.push(`${rel}:${ln} dynamic code execution (eval/new Function)`);
       }
-      if (/\.innerHTML\s*=/.test(line)) {
-        findings.push(`${rel}:${ln} raw innerHTML assignment`);
+      if (/\.innerHTML\s*=/.test(line) || /\bdangerouslySetInnerHTML\b/.test(line)) {
+        findings.push(`${rel}:${ln} unsafe raw HTML sink`);
       }
-      // Prevent stray stdout writes in hook/runtime modules (only hook-command.ts emits encoded hook JSON)
-      if (/^src\/(hosts|hooks|telemetry)\//.test(rel)) {
+      if (/\b(?:exec|execSync)\s*\(/.test(line)) {
+        findings.push(`${rel}:${ln} shell execution (prefer execFile/spawnSync with argv array)`);
+      }
+      // Prevent stray stdout writes in hook/runtime/pack-core modules (only hook-command.ts emits encoded hook JSON)
+      if (/^src\/(hosts|hooks|telemetry)\//.test(rel) || rel === "src/packs/manager.ts" || rel === "src/packs/security.ts") {
         if (/\bconsole\.log\s*\(/.test(line)) {
           findings.push(`${rel}:${ln} console.log inside ${rel.split("/")[1]} module (stdout reserved for hook JSON)`);
         } else if (rel !== "src/hosts/hook-command.ts" && /\bprocess\.stdout\.write\s*\(/.test(line)) {

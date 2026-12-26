@@ -12,6 +12,7 @@ export type HostHookResult =
 export interface ParsedHostInput {
   event: HostHookEvent;
   sessionId: string;
+  hasSessionId: boolean;
   cwd: string;
   hasExplicitCwd: boolean;
   workspaceRoot?: string;
@@ -43,16 +44,15 @@ export function parseHookInput(
     const workspaceRoot = wsPaths[0];
     const hasExplicitCwd = typeof obj.cwd === "string" && obj.cwd.trim().length > 0;
     const cwd = hasExplicitCwd ? (obj.cwd as string) : workspaceRoot ?? process.cwd();
-    const sessionId =
-      typeof obj.conversationId === "string" && obj.conversationId.trim()
-        ? obj.conversationId
-        : "unknown";
+    const hasSessionId = typeof obj.conversationId === "string" && obj.conversationId.trim().length > 0;
+    const sessionId = hasSessionId ? (obj.conversationId as string).trim() : "unknown";
     const prompt = typeof obj.lastUserInput === "string" ? obj.lastUserInput : "";
     const invocationNum = typeof obj.invocationNum === "number" ? obj.invocationNum : undefined;
     const continuationActive = obj.continuationActive === true;
     return {
       event,
       sessionId,
+      hasSessionId,
       cwd,
       hasExplicitCwd: hasExplicitCwd || Boolean(workspaceRoot),
       workspaceRoot,
@@ -62,7 +62,8 @@ export function parseHookInput(
     };
   }
 
-  const sessionId = typeof obj.session_id === "string" && obj.session_id.trim() ? obj.session_id : "unknown";
+  const hasSessionId = typeof obj.session_id === "string" && obj.session_id.trim().length > 0;
+  const sessionId = hasSessionId ? (obj.session_id as string).trim() : "unknown";
   const hasExplicitCwd = typeof obj.cwd === "string" && obj.cwd.trim().length > 0;
   const cwd = hasExplicitCwd ? (obj.cwd as string) : process.cwd();
   const prompt = typeof obj.prompt === "string" ? obj.prompt : "";
@@ -71,6 +72,7 @@ export function parseHookInput(
   return {
     event,
     sessionId,
+    hasSessionId,
     cwd,
     hasExplicitCwd,
     prompt,

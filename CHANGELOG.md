@@ -2,6 +2,14 @@
 
 All notable changes to Buzzwords are documented in this file.
 
+## [Unreleased]
+
+### Post-v0.5.1 Hardening
+- **Pack Registry Concurrency & Atomicity:** Added exclusive `.registry.lock` (`flag: "wx"`) with stale-age (`60s`) and dead-PID recovery via `withRegistryLock` across `installPack`, `rollbackPack`, and `removePack`; staged, verified, and compile-validated all expanded meta-pack members before swapping or updating registry files with full rollback on failure; classified `EACCES`/`EPERM` reads of `active.json` as `ACTIVE_JSON_UNREADABLE` instead of `CORRUPT_ACTIVE_JSON`.
+- **CLI & Eval Parity:** Extracted `resolveCliConfig` so explicit `--config` still resolves `projectScope` and `packSourcesDirs` and honors `BUZZWORDS_DATA || PLUGIN_DATA || CLAUDE_PLUGIN_DATA` without overriding custom `indexDir`/`stateDir` when unset; extracted `shouldEvalFail` so both `eval` and `probe` exit `1` on failures and `eval --semantic` exits `1` when any case is `notRun`.
+- **Hook Session Safety:** Added `hasSessionId` to `parseHookInput` so `Stop` skips emitting or claiming a harvest directive when no session ID is provided (eliminates shared `"unknown"` marker collisions).
+- **Lint & CI:** Added `dangerouslySetInnerHTML`, `exec(`/`execSync(`, and `src/packs/{manager,security}.ts` stdout checks to `lint-source.mjs`; added non-blocking `npm audit --audit-level=high` (`ubuntu-latest`/Node 22) to CI.
+
 ## [0.5.1] - 2026-12-26
 
 ### Eval, Security, Pack Integrity & Dev Diagnostics
