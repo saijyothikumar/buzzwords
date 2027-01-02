@@ -3,7 +3,7 @@ id: D175
 name: d175-snapshot-staleness-versus-grain-mismatch
 domain: reporting
 type: entry
-kind: diagnostic
+kind: rule
 priority: situational
 status: active
 summary: "When a current-state report disagrees with event history, compare the last valid event per entity with the snapshot; separately check filters and join fan-out before changing aggregation."
